@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Controlador de Monitores & Áudio</title>
+<style>
+  :root {
+    --bg-app: #18181b;
+    --bg-sidebar: #141417;
+    --bg-surface: #202024;
+    --bg-card: #26262b;
+    --bg-card-hover: #2d2d33;
+    --bg-elevated: #323239;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: #f5f5f7;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --accent: #60cdff;
+    --accent-hover: #7ad7ff;
+    --accent-soft: rgba(96, 205, 255, 0.14);
+    --accent-border: rgba(96, 205, 255, 0.36);
+    --green: #4ade80;
+    --green-soft: rgba(74, 222, 128, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.15);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.16);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --radius: 11px;
+    --radius-sm: 7px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 224px 1fr;
+    height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    padding: 16px 12px 14px;
+    gap: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .brand-status {
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 1px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+  }
+
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .nav-item {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 10px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .nav-item-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .nav-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+  }
+
+  .nav-item:active {
+    transform: scale(0.98);
+  }
+
+  .nav-item.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--text-primary);
+  }
+
+  .nav-item.active svg {
+    color: var(--accent);
+  }
+
+  .nav-badge {
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 7px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text-secondary);
+  }
+
+  .nav-item.active .nav-badge {
+    background: rgba(96, 205, 255, 0.22);
+    color: var(--accent);
+  }
+
+  .sidebar-footer {
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tray-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    padding: 0 4px;
+  }
+
+  /* Main Area */
+  .main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 24px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.015);
+    flex-shrink: 0;
+  }
+
+  .topbar-title-wrap {
+    min-width: 0;
+  }
+
+  .topbar-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .topbar-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .workspace {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .workspace::-webkit-scrollbar {
+    width: 8px;
+  }
+  .workspace::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .workspace::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+  }
+  .workspace::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .view {
+    display: none;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .view.active {
+    display: flex;
+  }
+
+  /* Buttons */
+  .btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .btn-accent {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .btn-accent:hover:not(:disabled) {
+    background: rgba(96, 205, 255, 0.22);
+    border-color: var(--accent);
+  }
+
+  .btn-sm {
+    font-size: 11.5px;
+    padding: 5px 9px;
+  }
+
+  .btn-danger {
+    color: var(--red);
+    border-color: rgba(248, 113, 113, 0.25);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: var(--red-soft);
+    border-color: rgba(248, 113, 113, 0.45);
+  }
+
+  /* Section blocks */
+  .panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-subtitle {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 12px;
+  }
+
+  @media (max-width: 920px) {
+    .grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Big Interactive Monitor Stage */
+  .stage-box {
+    position: relative;
+    height: 175px;
+    border-radius: 10px;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(96, 205, 255, 0.08), transparent 65%),
+      rgba(0, 0, 0, 0.34);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stage-box.compact {
+    height: 140px;
+  }
+
+  .stage-inner {
+    position: relative;
+    width: calc(100% - 36px);
+    height: calc(100% - 28px);
+  }
+
+  .stage-screen {
+    position: absolute;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #313846 0%, #232833 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 150ms var(--ease-out), transform 140ms var(--ease-out), box-shadow 150ms var(--ease-out);
+  }
+
+  .stage-screen:hover {
+    border-color: var(--accent);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  }
+
+  .stage-screen:active {
+    transform: scale(0.98);
+  }
+
+  .stage-screen.primary {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, rgba(96, 205, 255, 0.24) 0%, rgba(36, 68, 92, 0.45) 100%);
+  }
+
+  .stage-screen.selected {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .stage-screen.disabled {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1.5px dashed rgba(255, 255, 255, 0.18);
+    opacity: 0.68;
+  }
+
+  .stage-num {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .stage-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-top: 4px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-res {
+    font-size: 10px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    margin-top: 1px;
+  }
+
+  .stage-tag {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  /* Monitor Detail Card */
+  .monitor-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    transition: border-color 150ms var(--ease-out);
+  }
+
+  .monitor-card.primary {
+    border-color: var(--accent-border);
+  }
+
+  .monitor-card.disabled {
+    opacity: 0.74;
+    background: rgba(38, 38, 43, 0.55);
+  }
+
+  .monitor-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .monitor-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .monitor-num-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--bg-elevated);
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .monitor-card.primary .monitor-num-badge {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .monitor-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .monitor-specs {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+
+  .badge-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 99px;
+    white-space: nowrap;
+  }
+
+  .pill-accent { background: var(--accent-soft); color: var(--accent); }
+  .pill-green { background: var(--green-soft); color: var(--green); }
+  .pill-amber { background: var(--amber-soft); color: var(--amber); }
+  .pill-muted { background: rgba(255, 255, 255, 0.08); color: var(--text-secondary); }
+
+  .monitor-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+  }
+
+  .clone-select {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .clone-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  /* Fluent Toggle Switch */
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  }
+
+  .switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #d4d4d8;
+    transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  }
+
+  .switch input:checked + .switch-track {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .switch input:checked + .switch-track .switch-thumb {
+    transform: translateX(18px);
+    background: #0c1a24;
+  }
+
+  .switch input:disabled + .switch-track {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Audio Cards */
+  .audio-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .audio-card.default-device {
+    border-color: var(--accent-border);
+    background: linear-gradient(180deg, rgba(96, 205, 255, 0.07) 0%, var(--bg-card) 45%);
+  }
+
+  .audio-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px 6px;
+  }
+
+  .audio-pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+    padding: 3px 5px;
+    margin: -3px -5px;
+    border-radius: 7px;
+    transition: background-color 140ms var(--ease-out);
+  }
+
+  .audio-pick:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .radio {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1.5px solid var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .audio-card.default-device .radio {
+    border-color: var(--accent);
+  }
+
+  .radio-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .audio-card.default-device .radio-dot {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .audio-name {
+    font-weight: 600;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .audio-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 14px 12px;
+  }
+
+  .mute-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 130ms var(--ease-out), color 130ms var(--ease-out), transform 130ms var(--ease-out);
+  }
+
+  .mute-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .mute-btn:active {
+    transform: scale(0.92);
+  }
+
+  .mute-btn.muted {
+    color: var(--red);
+  }
+
+  .vol-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2.5px solid #26262b;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: transform 120ms var(--ease-out), background-color 120ms var(--ease-out);
+  }
+
+  .vol-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.15);
+    background: var(--accent-hover);
+  }
+
+  .vol-slider.muted::-webkit-slider-thumb {
+    background: var(--text-muted);
+  }
+
+  .vol-num {
+    width: 36px;
+    text-align: right;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  .sessions-box {
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.18);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sessions-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .session-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .session-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--bg-elevated);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .session-avatar.playing {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+
+  .session-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .session-name {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .session-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .session-controls .mute-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .session-controls .vol-num {
+    width: 32px;
+    font-size: 11.5px;
+  }
+
+  /* Presets */
+  .preset-create {
+    display: flex;
+    gap: 8px;
+  }
+
+  .text-input {
+    flex: 1;
+    background: var(--bg-app);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .text-input:focus {
+    border-color: var(--accent);
+  }
+
+  .preset-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .preset-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .preset-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .preset-sub {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 26px 16px;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border-subtle);
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 22px;
+    bottom: 20px;
+    padding: 10px 16px;
+    border-radius: 9px;
+    background: #2f2f36;
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+    z-index: 60;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .toast.error {
+    background: #3b2024;
+    border-color: rgba(248, 113, 113, 0.48);
+    color: #fecaca;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="13" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Controlador</div>
+        <div class="brand-status">
+          <span class="status-dot"></span>
+          <span id="sidebar-status">Conectado</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="overview">
+        <span class="nav-item-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Visão Geral
+        </span>
+      </button>
+      <button class="nav-item" data-view="monitors">
+        <span class="nav-item-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Monitores
+        </span>
+        <span class="nav-badge" id="nav-badge-monitors">0/0</span>
+      </button>
+      <button class="nav-item" data-view="audio">
+        <span class="nav-item-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          Mixer de Áudio
+        </span>
+        <span class="nav-badge" id="nav-badge-audio">0</span>
+      </button>
+      <button class="nav-item" data-view="presets">
+        <span class="nav-item-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          Perfis Rápidos
+        </span>
+        <span class="nav-badge" id="nav-badge-presets">0</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn" id="btn-refresh-sidebar" style="width: 100%;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        Atualizar (F5)
+      </button>
+      <div class="tray-hint">
+        Fechar esta janela mantém o app rodando na bandeja do sistema. Para encerrar, clique com o botão direito no ícone do tray.
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title-wrap">
+        <div class="topbar-title" id="view-title">Visão Geral</div>
+        <div class="topbar-sub" id="view-subtitle">Carregando monitores e dispositivos de áudio...</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="btn-extend-all">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="9" height="12" rx="1.5"/><rect x="13" y="5" width="9" height="12" rx="1.5"/></svg>
+          Estender Todos
+        </button>
+        <button class="btn" id="btn-duplicate-all">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="13" height="11" rx="1.5"/><path d="M8 3h11a1.5 1.5 0 0 1 1.5 1.5V14"/></svg>
+          Duplicar Todos
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- VIEW: OVERVIEW -->
+      <div class="view active" id="view-overview">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Disposição dos Monitores</div>
+              <div class="panel-subtitle">Clique em um monitor desativado para ligar, ou em um ativo para defini-lo como principal.</div>
+            </div>
+            <button class="btn btn-sm" data-goto="monitors">Gerenciar Monitores →</button>
+          </div>
+          <div class="stage-box compact"><div class="stage-inner" id="overview-stage"></div></div>
+          <div class="grid-3" id="overview-monitors"></div>
+        </section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Áudio Principal &amp; Aplicativos</div>
+              <button class="btn btn-sm" data-goto="audio">Mixer Completo →</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;" id="overview-audio"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Perfis Rápidos</div>
+              <button class="btn btn-sm" data-goto="presets">Gerenciar →</button>
+            </div>
+            <div class="preset-create">
+              <input class="text-input" id="overview-preset-input" type="text" placeholder="Nome do perfil (ex.: Jogos, Trabalho)..." maxlength="36" />
+              <button class="btn btn-accent" id="btn-overview-save-preset">Salvar</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;" id="overview-presets"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- VIEW: MONITORS -->
+      <div class="view" id="view-monitors">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Mapa Espacial dos Monitores</div>
+              <div class="panel-subtitle">Mostra posição, resolução, taxa de atualização (Hz), monitor principal e grupos duplicados.</div>
+            </div>
+          </div>
+          <div class="stage-box"><div class="stage-inner" id="monitors-stage"></div></div>
+        </section>
+
+        <div class="grid-3" id="monitors-full-list"></div>
+      </div>
+
+      <!-- VIEW: AUDIO -->
+      <div class="view" id="view-audio">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Dispositivos de Saída &amp; Mixer por Aplicativo</div>
+              <div class="panel-subtitle">Clique em um dispositivo para defini-lo como saída padrão. Use a roda do mouse sobre qualquer slider para ajustar de 4% em 4%.</div>
+            </div>
+          </div>
+          <div class="grid-2" id="audio-outputs-grid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Microfones (Entrada)</div>
+          </div>
+          <div class="grid-2" id="audio-inputs-grid"></div>
+        </section>
+      </div>
+
+      <!-- VIEW: PRESETS -->
+      <div class="view" id="view-presets">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Criar Novo Perfil</div>
+              <div class="panel-subtitle">Salva a topologia atual dos 3 monitores (ativos, principal e duplicações) junto com a saída de áudio padrão.</div>
+            </div>
+          </div>
+          <div class="preset-create">
+            <input class="text-input" id="presets-name-input" type="text" placeholder="Ex.: Trabalho (3 telas), Jogos (240Hz + Headset), Filme (TV 43)..." maxlength="44" />
+            <button class="btn btn-accent" id="btn-presets-save">Salvar Estado Atual</button>
+          </div>
+        </section>
+
+        <div class="grid-2" id="presets-full-list"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const VIEW_META = {
+    overview: { title: 'Visão Geral', sub: 'Controle unificado dos seus monitores, áudio e perfis rápidos' },
+    monitors: { title: 'Monitores', sub: 'Ligue, desligue, reordene, duplique ou estenda seus monitores' },
+    audio: { title: 'Mixer de Áudio', sub: 'Troque a saída padrão e ajuste volumes por dispositivo e por aplicativo' },
+    presets: { title: 'Perfis Rápidos', sub: 'Combine monitores e áudio em perfis aplicáveis com 1 clique' },
+  };
+
+  const state = {
+    view: 'overview',
+    display: { monitors: [], active_count: 0, topology_summary: '' },
+    audio: { outputs: [], inputs: [], default_output_id: null, default_input_id: null },
+    presets: [],
+  };
+
+  let toastTimer = null;
+
+  function showToast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), isError ? 3400 : 2000);
+  }
+
+  function postAction(action, payload = {}) {
+    if (window.ipc && typeof window.ipc.postMessage === 'function') {
+      window.ipc.postMessage(JSON.stringify({ action, payload }));
+    }
+  }
+
+  window.__onRustMessage = function(msg) {
+    if (msg.type === 'state') {
+      state.display = msg.display || state.display;
+      state.audio = msg.audio || state.audio;
+      state.presets = msg.presets || state.presets;
+      render();
+    } else if (msg.type === 'toast') {
+      showToast(msg.message, !!msg.error);
+    }
+  };
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function sliderBg(val, muted) {
+    const c = muted ? '#71717a' : '#60cdff';
+    return `linear-gradient(to right, ${c} 0%, ${c} ${val}%, rgba(255,255,255,0.16) ${val}%, rgba(255,255,255,0.16) 100%)`;
+  }
+
+  function volumeIconSvg(vol, muted) {
+    if (muted || vol === 0) {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+    }
+    if (vol < 45) {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+    }
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  }
+
+  function deviceIconSvg(kind) {
+    if (kind === 'headphones') {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
+    }
+    if (kind === 'monitor') {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+    }
+    if (kind === 'mic') {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>';
+    }
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/></svg>';
+  }
+
+  function renderStage(containerId) {
+    const stage = document.getElementById(containerId);
+    if (!stage) return;
+    const monitors = state.display.monitors || [];
+    stage.innerHTML = '';
+    if (!monitors.length) return;
+
+    const active = monitors.filter(m => m.enabled);
+    const disabled = monitors.filter(m => !m.enabled);
+    const rects = [];
+    let maxRight = 0;
+
+    for (const m of active) {
+      const w = m.width || 1920;
+      const h = m.height || 1080;
+      rects.push({ m, x: m.x, y: m.y, w, h });
+      maxRight = Math.max(maxRight, m.x + w);
+    }
+
+    let nextX = active.length ? maxRight + 280 : 0;
+    for (const m of disabled) {
+      rects.push({ m, x: nextX, y: 0, w: 1700, h: 1000 });
+      nextX += 1960;
+    }
+
+    const minX = Math.min(...rects.map(r => r.x));
+    const minY = Math.min(...rects.map(r => r.y));
+    const maxX = Math.max(...rects.map(r => r.x + r.w));
+    const maxY = Math.max(...rects.map(r => r.y + r.h));
+
+    const totalW = Math.max(1, maxX - minX);
+    const totalH = Math.max(1, maxY - minY);
+    const stageW = stage.clientWidth || 720;
+    const stageH = stage.clientHeight || 130;
+    const scale = Math.min((stageW - 16) / totalW, (stageH - 12) / totalH);
+
+    const offX = (stageW - totalW * scale) / 2;
+    const offY = (stageH - totalH * scale) / 2;
+    const cloneOffsets = new Map();
+
+    for (const r of rects) {
+      let cx = 0, cy = 0;
+      if (r.m.clone_group != null) {
+        const idx = cloneOffsets.get(r.m.clone_group) || 0;
+        cx = idx * 14;
+        cy = idx * 10;
+        cloneOffsets.set(r.m.clone_group, idx + 1);
+      }
+
+      const el = document.createElement('div');
+      el.className = 'stage-screen' + (r.m.is_primary ? ' primary' : '') + (!r.m.enabled ? ' disabled' : '');
+      el.style.left = (offX + (r.x - minX) * scale + cx) + 'px';
+      el.style.top = (offY + (r.y - minY) * scale + cy) + 'px';
+      el.style.width = Math.max(96, r.w * scale - 6) + 'px';
+      el.style.height = Math.max(66, r.h * scale - 6) + 'px';
+
+      const resText = r.m.enabled && r.m.width
+        ? `${r.m.width}×${r.m.height}${r.m.refresh_hz ? ' · ' + r.m.refresh_hz + 'Hz' : ''}`
+        : 'Desativado';
+
+      el.innerHTML = `
+        ${r.m.is_primary ? '<span class="stage-tag">★ Principal</span>' : (r.m.clone_group ? '<span class="stage-tag">⧉ Duplicado</span>' : '')}
+        <span class="stage-num">${r.m.index}</span>
+        <span class="stage-name">${escapeHtml(r.m.name)}</span>
+        <span class="stage-res">${resText}</span>
+      `;
+      el.title = r.m.enabled
+        ? (r.m.is_primary ? `${r.m.name} (Principal)` : `Clique para definir ${r.m.name} como principal`)
+        : `Clique para ativar ${r.m.name}`;
+
+      el.addEventListener('click', () => {
+        if (!r.m.enabled) {
+          postAction('set_monitor_enabled', { id: r.m.id, enabled: true });
+        } else if (!r.m.is_primary) {
+          postAction('set_primary_monitor', { id: r.m.id });
+        }
+      });
+
+      stage.appendChild(el);
+    }
+  }
+
+  function buildMonitorCard(m, allMonitors, showReorder) {
+    const activeMonitors = allMonitors.filter(x => x.enabled);
+    const independentActive = activeMonitors.filter((x, idx, arr) =>
+      arr.findIndex(y => y.adapter_low === x.adapter_low && y.adapter_high === x.adapter_high && y.source_id === x.source_id) === idx
+    );
+    const canDisable = !m.enabled || activeMonitors.length > 1;
+    const cloneTargets = activeMonitors.filter(
+      o => o.id !== m.id && o.adapter_low === m.adapter_low && o.adapter_high === m.adapter_high
+    );
+
+    const card = document.createElement('div');
+    card.className = 'monitor-card' + (m.is_primary ? ' primary' : '') + (!m.enabled ? ' disabled' : '');
+
+    const resLabel = m.enabled && m.width
+      ? `${m.width}×${m.height}${m.refresh_hz ? ' · ' + m.refresh_hz + ' Hz' : ''} · (${m.x}, ${m.y})`
+      : 'Desativado';
+
+    const badges = [];
+    if (m.enabled) badges.push('<span class="pill pill-green">Ativo</span>');
+    else badges.push('<span class="pill pill-muted">Desativado</span>');
+    if (m.is_primary) badges.push('<span class="pill pill-accent">★ Principal</span>');
+    if (m.clone_group && m.cloned_with && m.cloned_with.length) {
+      badges.push(`<span class="pill pill-amber">Duplicado c/ ${escapeHtml(m.cloned_with.join(', '))}</span>`);
+    }
+
+    let dupHtml = '';
+    if (m.enabled && m.clone_group) {
+      dupHtml = `<button class="btn btn-sm btn-accent" data-act="extend">Estender</button>`;
+    } else if (cloneTargets.length > 0) {
+      const opts = cloneTargets.map(t => `<option value="${escapeHtml(t.id)}">Duplicar c/ #${t.index} ${escapeHtml(t.name)}</option>`).join('');
+      dupHtml = `<select class="clone-select" data-act="duplicate"><option value="">Duplicar com...</option>${opts}</select>`;
+    }
+
+    const reorderHtml = (showReorder && m.enabled && independentActive.length > 1)
+      ? `<button class="btn btn-sm" data-act="move-left" title="Mover monitor para a esquerda">← Esq</button>
+         <button class="btn btn-sm" data-act="move-right" title="Mover monitor para a direita">Dir →</button>`
+      : '';
+
+    card.innerHTML = `
+      <div class="monitor-card-top">
+        <div class="monitor-id-wrap">
+          <div class="monitor-num-badge">${m.index}</div>
+          <div style="min-width:0;">
+            <div class="monitor-title">${escapeHtml(m.name)}</div>
+            <div class="monitor-specs">${escapeHtml(m.connector)} · ${resLabel}</div>
+          </div>
+        </div>
+        <label class="switch" title="${m.enabled ? 'Desativar monitor' : 'Ativar monitor'}">
+          <input type="checkbox" ${m.enabled ? 'checked' : ''} ${!canDisable ? 'disabled' : ''} data-act="toggle" />
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </label>
+      </div>
+      <div class="badge-row">${badges.join('')}</div>
+      <div class="monitor-actions">
+        ${m.enabled && !m.is_primary ? '<button class="btn btn-sm" data-act="primary">★ Principal</button>' : ''}
+        ${activeMonitors.length > 1 || !m.enabled ? '<button class="btn btn-sm" data-act="solo">Somente este</button>' : ''}
+        ${dupHtml}
+        ${reorderHtml}
+      </div>
+    `;
+
+    card.querySelector('[data-act="toggle"]').addEventListener('change', (e) => {
+      postAction('set_monitor_enabled', { id: m.id, enabled: e.target.checked });
+    });
+    const primBtn = card.querySelector('[data-act="primary"]');
+    if (primBtn) primBtn.addEventListener('click', () => postAction('set_primary_monitor', { id: m.id }));
+
+    const soloBtn = card.querySelector('[data-act="solo"]');
+    if (soloBtn) soloBtn.addEventListener('click', () => postAction('solo_monitor', { id: m.id }));
+
+    const extBtn = card.querySelector('[data-act="extend"]');
+    if (extBtn) extBtn.addEventListener('click', () => postAction('extend_monitor', { id: m.id }));
+
+    const dupSel = card.querySelector('[data-act="duplicate"]');
+    if (dupSel) {
+      dupSel.addEventListener('change', (e) => {
+        if (e.target.value) {
+          postAction('duplicate_monitor_with', { id: m.id, host_id: e.target.value });
+          e.target.value = '';
+        }
+      });
+    }
+
+    const leftBtn = card.querySelector('[data-act="move-left"]');
+    if (leftBtn) leftBtn.addEventListener('click', () => postAction('move_monitor_order', { id: m.id, move_left: true }));
+
+    const rightBtn = card.querySelector('[data-act="move-right"]');
+    if (rightBtn) rightBtn.addEventListener('click', () => postAction('move_monitor_order', { id: m.id, move_left: false }));
+
+    return card;
+  }
+
+  function buildAudioCard(dev, isInput) {
+    const card = document.createElement('div');
+    card.className = 'audio-card' + (dev.is_default ? ' default-device' : '');
+
+    card.innerHTML = `
+      <div class="audio-top">
+        <button class="audio-pick" title="Definir como dispositivo padrão">
+          <span class="radio"><span class="radio-dot"></span></span>
+          <span style="color:${dev.is_default ? 'var(--accent)' : 'var(--text-secondary)'}; display:flex;">${deviceIconSvg(dev.icon_kind)}</span>
+          <span style="min-width:0;">
+            <div class="audio-name">${escapeHtml(dev.short_name)}</div>
+            ${dev.subtitle ? `<div class="audio-sub">${escapeHtml(dev.subtitle)}</div>` : ''}
+          </span>
+        </button>
+        ${dev.is_default ? '<span class="pill pill-accent">Padrão</span>' : ''}
+      </div>
+      <div class="slider-row">
+        <button class="mute-btn ${dev.muted ? 'muted' : ''}" title="${dev.muted ? 'Ativar som' : 'Silenciar'}">
+          ${volumeIconSvg(dev.volume, dev.muted)}
+        </button>
+        <input class="vol-slider ${dev.muted ? 'muted' : ''}" type="range" min="0" max="100" value="${dev.volume}" style="background:${sliderBg(dev.volume, dev.muted)}" />
+        <span class="vol-num">${dev.volume}%</span>
+      </div>
+    `;
+
+    card.querySelector('.audio-pick').addEventListener('click', () => {
+      if (!dev.is_default) postAction('set_default_audio', { id: dev.id });
+    });
+
+    const muteBtn = card.querySelector('.mute-btn');
+    const slider = card.querySelector('.vol-slider');
+    const volNum = card.querySelector('.vol-num');
+
+    muteBtn.addEventListener('click', () => {
+      dev.muted = !dev.muted;
+      muteBtn.classList.toggle('muted', dev.muted);
+      muteBtn.innerHTML = volumeIconSvg(dev.volume, dev.muted);
+      slider.classList.toggle('muted', dev.muted);
+      slider.style.background = sliderBg(dev.volume, dev.muted);
+      postAction('set_device_mute', { id: dev.id, muted: dev.muted });
+    });
+
+    let devTimer = null;
+    const setDevVol = (val) => {
+      val = Math.max(0, Math.min(100, Number(val)));
+      dev.volume = val;
+      if (val > 0 && dev.muted) {
+        dev.muted = false;
+        muteBtn.classList.remove('muted');
+        slider.classList.remove('muted');
+      }
+      slider.value = val;
+      slider.style.background = sliderBg(val, dev.muted);
+      volNum.textContent = val + '%';
+      muteBtn.innerHTML = volumeIconSvg(val, dev.muted);
+      clearTimeout(devTimer);
+      devTimer = setTimeout(() => postAction('set_device_volume', { id: dev.id, volume: val }), 16);
+    };
+
+    slider.addEventListener('input', (e) => setDevVol(e.target.value));
+    slider.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      setDevVol(dev.volume + (e.deltaY < 0 ? 4 : -4));
+    }, { passive: false });
+
+    if (!isInput && dev.sessions && dev.sessions.length > 0) {
+      const box = document.createElement('div');
+      box.className = 'sessions-box';
+      box.innerHTML = `<div class="sessions-label">Aplicativos (${dev.sessions.length})</div>`;
+
+      for (const s of dev.sessions) {
+        const row = document.createElement('div');
+        row.className = 'session-row';
+        const initial = (s.name || 'A').trim().charAt(0).toUpperCase();
+        row.innerHTML = `
+          <div class="session-avatar ${s.active ? 'playing' : ''}" title="${s.active ? 'Tocando áudio' : 'Inativo'}">${escapeHtml(initial)}</div>
+          <div class="session-body">
+            <div class="session-name">${escapeHtml(s.name)}</div>
+            <div class="session-controls">
+              <button class="mute-btn ${s.muted ? 'muted' : ''}" title="${s.muted ? 'Ativar som' : 'Silenciar'}">${volumeIconSvg(s.volume, s.muted)}</button>
+              <input class="vol-slider ${s.muted ? 'muted' : ''}" type="range" min="0" max="100" value="${s.volume}" style="background:${sliderBg(s.volume, s.muted)}" />
+              <span class="vol-num">${s.volume}%</span>
+            </div>
+          </div>
+        `;
+
+        const sMute = row.querySelector('.mute-btn');
+        const sSlider = row.querySelector('.vol-slider');
+        const sNum = row.querySelector('.vol-num');
+
+        sMute.addEventListener('click', () => {
+          s.muted = !s.muted;
+          sMute.classList.toggle('muted', s.muted);
+          sMute.innerHTML = volumeIconSvg(s.volume, s.muted);
+          sSlider.classList.toggle('muted', s.muted);
+          sSlider.style.background = sliderBg(s.volume, s.muted);
+          postAction('set_session_mute', { device_id: dev.id, session_id: s.session_id, muted: s.muted });
+        });
+
+        let sTimer = null;
+        const setSessVol = (val) => {
+          val = Math.max(0, Math.min(100, Number(val)));
+          s.volume = val;
+          if (val > 0 && s.muted) {
+            s.muted = false;
+            sMute.classList.remove('muted');
+            sSlider.classList.remove('muted');
+          }
+          sSlider.value = val;
+          sSlider.style.background = sliderBg(val, s.muted);
+          sNum.textContent = val + '%';
+          sMute.innerHTML = volumeIconSvg(val, s.muted);
+          clearTimeout(sTimer);
+          sTimer = setTimeout(() => postAction('set_session_volume', { device_id: dev.id, session_id: s.session_id, volume: val }), 16);
+        };
+
+        sSlider.addEventListener('input', (e) => setSessVol(e.target.value));
+        sSlider.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          setSessVol(s.volume + (e.deltaY < 0 ? 4 : -4));
+        }, { passive: false });
+
+        box.appendChild(row);
+      }
+
+      card.appendChild(box);
+    }
+
+    return card;
+  }
+
+  function buildPresetCard(p, monitorLookup) {
+    const card = document.createElement('div');
+    card.className = 'preset-card';
+
+    const chips = (p.monitors || []).map(pm => {
+      const name = monitorLookup.get(pm.id) || pm.id;
+      if (!pm.enabled) return `<span class="pill pill-muted">${escapeHtml(name)} (Off)</span>`;
+      if (pm.is_primary) return `<span class="pill pill-accent">★ ${escapeHtml(name)}</span>`;
+      if (pm.clone_with) return `<span class="pill pill-amber">⧉ ${escapeHtml(name)}</span>`;
+      return `<span class="pill pill-green">${escapeHtml(name)}</span>`;
+    });
+
+    if (p.audio_device_name) {
+      chips.push(`<span class="pill pill-muted">🔊 ${escapeHtml(p.audio_device_name)}</span>`);
+    }
+
+    card.innerHTML = `
+      <div class="preset-head">
+        <div style="min-width:0;">
+          <div class="preset-title">${escapeHtml(p.name)}</div>
+          <div class="preset-sub">${escapeHtml(p.summary)}</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button class="btn btn-sm btn-accent" data-apply>Aplicar</button>
+          <button class="btn btn-sm btn-danger" data-del title="Remover perfil">Remover</button>
+        </div>
+      </div>
+      <div class="badge-row">${chips.join('')}</div>
+    `;
+
+    card.querySelector('[data-apply]').addEventListener('click', () => postAction('apply_preset', { id: p.id }));
+    card.querySelector('[data-del]').addEventListener('click', () => postAction('delete_preset', { id: p.id }));
+    return card;
+  }
+
+  function render() {
+    const monitors = state.display.monitors || [];
+    const outputs = state.audio.outputs || [];
+    const inputs = state.audio.inputs || [];
+    const presets = state.presets || [];
+
+    const monitorLookup = new Map(monitors.map(m => [m.id, m.name]));
+
+    // Sidebar badges & header
+    document.getElementById('sidebar-status').textContent = state.display.topology_summary || 'Pronto';
+    document.getElementById('nav-badge-monitors').textContent = `${state.display.active_count}/${monitors.length}`;
+    document.getElementById('nav-badge-audio').textContent = `${outputs.length}`;
+    document.getElementById('nav-badge-presets').textContent = `${presets.length}`;
+
+    const meta = VIEW_META[state.view] || VIEW_META.overview;
+    document.getElementById('view-title').textContent = meta.title;
+    document.getElementById('view-subtitle').textContent =
+      state.view === 'overview' && state.display.topology_summary
+        ? `${state.display.topology_summary} · ${outputs.length} saída(s) de áudio`
+        : meta.sub;
+
+    // Overview monitors
+    const ovMon = document.getElementById('overview-monitors');
+    ovMon.innerHTML = '';
+    if (!monitors.length) {
+      ovMon.innerHTML = '<div class="empty-state">Nenhum monitor detectado.</div>';
+    } else {
+      monitors.forEach(m => ovMon.appendChild(buildMonitorCard(m, monitors, false)));
+    }
+
+    // Overview audio (show default + quick switcher for others)
+    const ovAud = document.getElementById('overview-audio');
+    ovAud.innerHTML = '';
+    if (!outputs.length) {
+      ovAud.innerHTML = '<div class="empty-state">Nenhuma saída de áudio ativa.</div>';
+    } else {
+      outputs.forEach(dev => ovAud.appendChild(buildAudioCard(dev, false)));
+    }
+
+    // Overview presets
+    const ovPre = document.getElementById('overview-presets');
+    ovPre.innerHTML = '';
+    if (!presets.length) {
+      ovPre.innerHTML = '<div class="empty-state">Salve seu setup atual acima para alternar entre Trabalho, Jogos ou TV em 1 clique.</div>';
+    } else {
+      presets.forEach(p => ovPre.appendChild(buildPresetCard(p, monitorLookup)));
+    }
+
+    // Full monitors view
+    const fullMon = document.getElementById('monitors-full-list');
+    fullMon.innerHTML = '';
+    if (!monitors.length) {
+      fullMon.innerHTML = '<div class="empty-state">Nenhum monitor detectado.</div>';
+    } else {
+      monitors.forEach(m => fullMon.appendChild(buildMonitorCard(m, monitors, true)));
+    }
+
+    // Full audio view
+    const outGrid = document.getElementById('audio-outputs-grid');
+    outGrid.innerHTML = '';
+    if (!outputs.length) {
+      outGrid.innerHTML = '<div class="empty-state">Nenhuma saída de áudio ativa.</div>';
+    } else {
+      outputs.forEach(dev => outGrid.appendChild(buildAudioCard(dev, false)));
+    }
+
+    const inGrid = document.getElementById('audio-inputs-grid');
+    inGrid.innerHTML = '';
+    if (!inputs.length) {
+      inGrid.innerHTML = '<div class="empty-state">Nenhum microfone ativo.</div>';
+    } else {
+      inputs.forEach(dev => inGrid.appendChild(buildAudioCard(dev, true)));
+    }
+
+    // Full presets view
+    const fullPre = document.getElementById('presets-full-list');
+    fullPre.innerHTML = '';
+    if (!presets.length) {
+      fullPre.innerHTML = '<div class="empty-state">Nenhum perfil salvo ainda. Use o campo acima para criar o primeiro.</div>';
+    } else {
+      presets.forEach(p => fullPre.appendChild(buildPresetCard(p, monitorLookup)));
+    }
+
+    requestAnimationFrame(() => {
+      renderStage('overview-stage');
+      renderStage('monitors-stage');
+    });
+  }
+
+  function switchView(viewName) {
+    state.view = viewName;
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.view === viewName);
+    });
+    document.querySelectorAll('.view').forEach(v => {
+      v.classList.toggle('active', v.id === 'view-' + viewName);
+    });
+    render();
+  }
+
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+  document.querySelectorAll('[data-goto]').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.goto));
+  });
+
+  document.getElementById('btn-refresh-sidebar').addEventListener('click', () => postAction('refresh'));
+  document.getElementById('btn-extend-all').addEventListener('click', () => postAction('extend_all'));
+  document.getElementById('btn-duplicate-all').addEventListener('click', () => postAction('duplicate_all'));
+
+  function bindPresetSave(inputId, btnId) {
+    const input = document.getElementById(inputId);
+    const save = () => {
+      const name = input.value.trim();
+      if (!name) {
+        showToast('Digite um nome para o perfil.', true);
+        input.focus();
+        return;
+      }
+      postAction('save_preset', { name });
+      input.value = '';
+    };
+    document.getElementById(btnId).addEventListener('click', save);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') save();
+    });
+  }
+  bindPresetSave('overview-preset-input', 'btn-overview-save-preset');
+  bindPresetSave('presets-name-input', 'btn-presets-save');
+
+  window.addEventListener('resize', () => {
+    renderStage('overview-stage');
+    renderStage('monitors-stage');
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F5') {
+      e.preventDefault();
+      postAction('refresh');
+    } else if (e.ctrlKey && e.key === '1') {
+      switchView('overview');
+    } else if (e.ctrlKey && e.key === '2') {
+      switchView('monitors');
+    } else if (e.ctrlKey && e.key === '3') {
+      switchView('audio');
+    } else if (e.ctrlKey && e.key === '4') {
+      switchView('presets');
+    }
+  });
+
+  postAction('ready');
+</script>
+</body>
+</html>

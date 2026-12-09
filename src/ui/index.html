@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Controlador de Monitores & Áudio</title>
+<style>
+  :root {
+    --bg-base: #1c1c1e;
+    --bg-surface: #252528;
+    --bg-card: #2c2c30;
+    --bg-card-hover: #333338;
+    --bg-elevated: #38383e;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: #f5f5f7;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --accent: #60cdff;
+    --accent-hover: #7ad7ff;
+    --accent-soft: rgba(96, 205, 255, 0.14);
+    --accent-border: rgba(96, 205, 255, 0.36);
+    --green: #4ade80;
+    --green-soft: rgba(74, 222, 128, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.15);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.16);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --radius: 10px;
+    --radius-sm: 7px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: linear-gradient(180deg, #222226 0%, #1a1a1d 100%);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px 9px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.02);
+    flex-shrink: 0;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .header-titles {
+    min-width: 0;
+  }
+
+  .header-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  .header-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out), border-color 140ms var(--ease-out);
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+  }
+
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  .icon-btn.pinned {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent-border);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.14);
+    flex-shrink: 0;
+  }
+
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .tab-btn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .tab-btn:active {
+    transform: scale(0.97);
+  }
+
+  .tab-btn.active {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  /* Scroll body */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .content::-webkit-scrollbar {
+    width: 6px;
+  }
+  .content::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .content::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 99px;
+  }
+  .content::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .section.hidden {
+    display: none;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+  }
+
+  /* Visual Monitor Map */
+  .monitor-map {
+    position: relative;
+    height: 86px;
+    border-radius: var(--radius);
+    background: rgba(0, 0, 0, 0.26);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .map-stage {
+    position: relative;
+    width: calc(100% - 20px);
+    height: calc(100% - 16px);
+  }
+
+  .map-screen {
+    position: absolute;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #2d3440 0%, #242933 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+    padding: 2px 4px;
+    overflow: hidden;
+  }
+
+  .map-screen:hover {
+    border-color: var(--accent);
+  }
+
+  .map-screen:active {
+    transform: scale(0.97);
+  }
+
+  .map-screen.primary {
+    border-color: var(--accent);
+    background: linear-gradient(180deg, rgba(96, 205, 255, 0.22) 0%, rgba(45, 78, 102, 0.36) 100%);
+  }
+
+  .map-screen.disabled {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1.5px dashed rgba(255, 255, 255, 0.16);
+    opacity: 0.65;
+  }
+
+  .map-num {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+
+  .map-name {
+    font-size: 9.5px;
+    color: var(--text-secondary);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .map-badge {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    font-size: 9px;
+    color: var(--accent);
+  }
+
+  /* Quick action bar */
+  .quick-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-accent {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .btn-accent:hover:not(:disabled) {
+    background: rgba(96, 205, 255, 0.22);
+    border-color: var(--accent);
+  }
+
+  .btn-sm {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+
+  .btn-danger {
+    color: var(--red);
+    border-color: rgba(248, 113, 113, 0.25);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: var(--red-soft);
+    border-color: rgba(248, 113, 113, 0.45);
+  }
+
+  /* Monitor Cards */
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .monitor-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+  }
+
+  .monitor-card.primary {
+    border-color: var(--accent-border);
+  }
+
+  .monitor-card.disabled {
+    opacity: 0.72;
+    background: rgba(44, 44, 48, 0.55);
+  }
+
+  .monitor-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .monitor-info {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .monitor-index {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .monitor-card.primary .monitor-index {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .monitor-meta {
+    min-width: 0;
+  }
+
+  .monitor-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .monitor-name {
+    font-weight: 600;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .monitor-details {
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 1px;
+  }
+
+  .pill {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 99px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .pill-accent {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .pill-amber {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .pill-muted {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+  }
+
+  /* Fluent Toggle Switch */
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 20px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  }
+
+  .switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #d4d4d8;
+    transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  }
+
+  .switch input:checked + .switch-track {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .switch input:checked + .switch-track .switch-thumb {
+    transform: translateX(18px);
+    background: #0d1b24;
+  }
+
+  .switch input:disabled + .switch-track {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .monitor-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .clone-select {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .clone-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  /* EarTrumpet Audio Cards */
+  .audio-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color 150ms var(--ease-out);
+  }
+
+  .audio-card.default-device {
+    border-color: var(--accent-border);
+    background: linear-gradient(180deg, rgba(96, 205, 255, 0.06) 0%, var(--bg-card) 48%);
+  }
+
+  .audio-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 11px 4px;
+  }
+
+  .audio-select-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    flex: 1;
+    padding: 2px 4px;
+    margin: -2px -4px;
+    border-radius: 6px;
+    transition: background-color 140ms var(--ease-out);
+  }
+
+  .audio-select-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .audio-radio {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .audio-card.default-device .audio-radio {
+    border-color: var(--accent);
+  }
+
+  .audio-radio-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
+
+  .audio-card.default-device .audio-radio-dot {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .audio-icon {
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .audio-card.default-device .audio-icon {
+    color: var(--accent);
+  }
+
+  .audio-names {
+    min-width: 0;
+  }
+
+  .audio-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .audio-sub {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 11px 10px;
+  }
+
+  .mute-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 130ms var(--ease-out), color 130ms var(--ease-out), transform 130ms var(--ease-out);
+  }
+
+  .mute-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .mute-btn:active {
+    transform: scale(0.92);
+  }
+
+  .mute-btn.muted {
+    color: var(--red);
+  }
+
+  /* Fluent Range Slider */
+  .vol-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2.5px solid #2b2b30;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    transition: transform 120ms var(--ease-out), background-color 120ms var(--ease-out);
+  }
+
+  .vol-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.15);
+    background: var(--accent-hover);
+  }
+
+  .vol-slider.muted::-webkit-slider-thumb {
+    background: var(--text-muted);
+  }
+
+  .vol-num {
+    width: 32px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  /* Per-App Sessions inside Audio Card */
+  .sessions-box {
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.18);
+    padding: 6px 11px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .sessions-box.collapsed {
+    display: none;
+  }
+
+  .session-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .session-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 10.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .session-badge.active-app {
+    background: var(--green-soft);
+    color: var(--green);
+  }
+
+  .session-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .session-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .session-name {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .session-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .session-controls .mute-btn {
+    width: 22px;
+    height: 22px;
+  }
+
+  .session-controls .vol-num {
+    width: 28px;
+    font-size: 11px;
+  }
+
+  .expand-btn {
+    border: none;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 10.5px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+
+  .expand-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary);
+  }
+
+  /* Presets */
+  .preset-form {
+    display: flex;
+    gap: 6px;
+  }
+
+  .preset-input {
+    flex: 1;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .preset-input:focus {
+    border-color: var(--accent);
+  }
+
+  .preset-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .preset-meta {
+    min-width: 0;
+  }
+
+  .preset-name {
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+
+  .preset-desc {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preset-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .empty-hint {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12px;
+    padding: 16px 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed var(--border-subtle);
+    border-radius: var(--radius);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #2f2f35;
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+    z-index: 50;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .toast.error {
+    background: #3a2024;
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+  }
+
+  .spin {
+    animation: spin 700ms linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="header">
+    <div class="header-left">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="13" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+        </svg>
+      </div>
+      <div class="header-titles">
+        <div class="header-title">Controlador de Monitores &amp; Áudio</div>
+        <div class="header-sub" id="topology-summary">Carregando dispositivos...</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btn-open-desktop" title="Abrir Painel Completo">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-pin" title="Fixar painel aberto">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-refresh" title="Atualizar monitores e áudio">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-close" title="Ocultar painel (Esc)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="all">Tudo</button>
+    <button class="tab-btn" data-tab="monitors">Monitores</button>
+    <button class="tab-btn" data-tab="audio">Áudio</button>
+    <button class="tab-btn" data-tab="presets">Perfis</button>
+  </nav>
+
+  <main class="content">
+    <!-- MONITORS SECTION -->
+    <section class="section" id="sec-monitors">
+      <div class="section-header">
+        <span class="section-title">Monitores (<span id="monitor-count">0</span>)</span>
+      </div>
+
+      <div class="monitor-map" id="monitor-map">
+        <div class="map-stage" id="map-stage"></div>
+      </div>
+
+      <div class="quick-bar">
+        <button class="btn" id="btn-extend-all">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="9" height="12" rx="1.5"/><rect x="13" y="5" width="9" height="12" rx="1.5"/></svg>
+          Estender Todos
+        </button>
+        <button class="btn" id="btn-duplicate-all">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="13" height="11" rx="1.5"/><path d="M8 3h11a1.5 1.5 0 0 1 1.5 1.5V14"/></svg>
+          Duplicar Todos
+        </button>
+      </div>
+
+      <div class="card-list" id="monitor-list"></div>
+    </section>
+
+    <!-- AUDIO SECTION -->
+    <section class="section" id="sec-audio">
+      <div class="section-header">
+        <span class="section-title">Saídas de Áudio &amp; Mixer</span>
+      </div>
+      <div class="card-list" id="audio-output-list"></div>
+
+      <div class="section-header" style="margin-top: 4px;">
+        <span class="section-title">Microfones</span>
+        <button class="expand-btn" id="btn-toggle-inputs">Mostrar</button>
+      </div>
+      <div class="card-list" id="audio-input-list" style="display: none;"></div>
+    </section>
+
+    <!-- PRESETS SECTION -->
+    <section class="section" id="sec-presets">
+      <div class="section-header">
+        <span class="section-title">Perfis Rápidos (Monitor + Áudio)</span>
+      </div>
+      <div class="preset-form">
+        <input class="preset-input" id="preset-name-input" type="text" placeholder="Ex.: Trabalho, Jogos, Filme..." maxlength="36" />
+        <button class="btn btn-accent" id="btn-save-preset">Salvar Atual</button>
+      </div>
+      <div class="card-list" id="preset-list"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const state = {
+    tab: 'all',
+    pinned: false,
+    showInputs: false,
+    expandedDevices: new Set(),
+    display: { monitors: [], active_count: 0, topology_summary: '' },
+    audio: { outputs: [], inputs: [], default_output_id: null, default_input_id: null },
+    presets: [],
+    busy: false,
+  };
+
+  let toastTimer = null;
+
+  function showToast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('show');
+    }, isError ? 3400 : 1900);
+  }
+
+  function postAction(action, payload = {}) {
+    if (window.ipc && typeof window.ipc.postMessage === 'function') {
+      window.ipc.postMessage(JSON.stringify({ action, payload }));
+    }
+  }
+
+  // Called from Rust
+  window.__onRustMessage = function(msg) {
+    if (msg.type === 'state') {
+      state.display = msg.display || state.display;
+      state.audio = msg.audio || state.audio;
+      state.presets = msg.presets || state.presets;
+      state.busy = false;
+      // Auto-expand default output device sessions on first load
+      if (state.audio.default_output_id && state.expandedDevices.size === 0) {
+        state.expandedDevices.add(state.audio.default_output_id);
+      }
+      render();
+    } else if (msg.type === 'toast') {
+      showToast(msg.message, !!msg.error);
+    } else if (msg.type === 'pinned') {
+      state.pinned = !!msg.pinned;
+      document.getElementById('btn-pin').classList.toggle('pinned', state.pinned);
+    }
+  };
+
+  function volumeIconSvg(vol, muted) {
+    if (muted || vol === 0) {
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+    }
+    if (vol < 45) {
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+    }
+    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  }
+
+  function deviceIconSvg(kind) {
+    if (kind === 'headphones') {
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
+    }
+    if (kind === 'monitor') {
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+    }
+    if (kind === 'mic') {
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>';
+    }
+    return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><line x1="12" y1="6" x2="12.01" y2="6"/></svg>';
+  }
+
+  function sliderBackground(val, muted) {
+    const color = muted ? '#71717a' : '#60cdff';
+    return `linear-gradient(to right, ${color} 0%, ${color} ${val}%, rgba(255,255,255,0.16) ${val}%, rgba(255,255,255,0.16) 100%)`;
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderMonitorMap() {
+    const stage = document.getElementById('map-stage');
+    const monitors = state.display.monitors || [];
+    stage.innerHTML = '';
+    if (!monitors.length) return;
+
+    // Build virtual bounding box for active monitors + place disabled ones neatly to the right
+    const active = monitors.filter(m => m.enabled);
+    const disabled = monitors.filter(m => !m.enabled);
+
+    const rects = [];
+    let maxRight = 0;
+    for (const m of active) {
+      const w = m.width || 1920;
+      const h = m.height || 1080;
+      rects.push({ m, x: m.x, y: m.y, w, h });
+      maxRight = Math.max(maxRight, m.x + w);
+    }
+
+    let nextX = active.length ? maxRight + 240 : 0;
+    for (const m of disabled) {
+      const w = 1600;
+      const h = 950;
+      rects.push({ m, x: nextX, y: 0, w, h });
+      nextX += w + 200;
+    }
+
+    const minX = Math.min(...rects.map(r => r.x));
+    const minY = Math.min(...rects.map(r => r.y));
+    const maxX = Math.max(...rects.map(r => r.x + r.w));
+    const maxY = Math.max(...rects.map(r => r.y + r.h));
+
+    const totalW = Math.max(1, maxX - minX);
+    const totalH = Math.max(1, maxY - minY);
+    const stageW = stage.clientWidth || 370;
+    const stageH = stage.clientHeight || 68;
+    const scale = Math.min((stageW - 6) / totalW, (stageH - 6) / totalH);
+
+    const offsetX = (stageW - totalW * scale) / 2;
+    const offsetY = (stageH - totalH * scale) / 2;
+
+    // Slightly offset cloned monitors so both remain visible on the mini-map
+    const cloneOffsets = new Map();
+
+    for (const r of rects) {
+      let cx = 0, cy = 0;
+      if (r.m.clone_group != null) {
+        const count = cloneOffsets.get(r.m.clone_group) || 0;
+        cx = count * 8;
+        cy = count * 6;
+        cloneOffsets.set(r.m.clone_group, count + 1);
+      }
+
+      const el = document.createElement('div');
+      el.className = 'map-screen' + (r.m.is_primary ? ' primary' : '') + (!r.m.enabled ? ' disabled' : '');
+      el.style.left = (offsetX + (r.x - minX) * scale + cx) + 'px';
+      el.style.top = (offsetY + (r.y - minY) * scale + cy) + 'px';
+      el.style.width = Math.max(44, r.w * scale - 4) + 'px';
+      el.style.height = Math.max(32, r.h * scale - 4) + 'px';
+      el.title = `${r.m.name} (${r.m.enabled ? r.m.width + '×' + r.m.height : 'Desativado'}) — clique para alternar`;
+      el.innerHTML = `
+        ${r.m.is_primary ? '<span class="map-badge">★</span>' : (r.m.clone_group ? '<span class="map-badge">⧉</span>' : '')}
+        <span class="map-num">${r.m.index}</span>
+        <span class="map-name">${escapeHtml(r.m.name)}</span>
+      `;
+      el.addEventListener('click', () => {
+        if (!r.m.enabled) {
+          postAction('set_monitor_enabled', { id: r.m.id, enabled: true });
+        } else if (!r.m.is_primary) {
+          postAction('set_primary_monitor', { id: r.m.id });
+        }
+      });
+      stage.appendChild(el);
+    }
+  }
+
+  function renderMonitors() {
+    const list = document.getElementById('monitor-list');
+    const monitors = state.display.monitors || [];
+    document.getElementById('monitor-count').textContent = `${state.display.active_count}/${monitors.length}`;
+    document.getElementById('topology-summary').textContent = state.display.topology_summary || 'Pronto';
+    list.innerHTML = '';
+
+    if (!monitors.length) {
+      list.innerHTML = '<div class="empty-hint">Nenhum monitor detectado.</div>';
+      return;
+    }
+
+    const activeMonitors = monitors.filter(m => m.enabled);
+
+    for (const m of monitors) {
+      const card = document.createElement('div');
+      card.className = 'monitor-card' + (m.is_primary ? ' primary' : '') + (!m.enabled ? ' disabled' : '');
+
+      const canDisable = !m.enabled || activeMonitors.length > 1;
+      const resLabel = m.enabled && m.width
+        ? `${m.width}×${m.height}${m.refresh_hz ? ' · ' + m.refresh_hz + 'Hz' : ''}`
+        : 'Desativado';
+
+      const badges = [];
+      if (m.is_primary) badges.push('<span class="pill pill-accent">Principal</span>');
+      if (m.clone_group && m.cloned_with && m.cloned_with.length) {
+        badges.push(`<span class="pill pill-amber">Duplicado</span>`);
+      }
+      if (!m.enabled) badges.push('<span class="pill pill-muted">Off</span>');
+
+      // Other active monitors on the same GPU adapter for cloning
+      const cloneTargets = activeMonitors.filter(
+        other => other.id !== m.id && other.adapter_low === m.adapter_low && other.adapter_high === m.adapter_high
+      );
+
+      let dupControl = '';
+      if (m.enabled && m.clone_group) {
+        dupControl = `<button class="btn btn-sm btn-accent" data-act="extend" data-id="${escapeHtml(m.id)}">Estender</button>`;
+      } else if (cloneTargets.length > 0) {
+        const opts = cloneTargets
+          .map(t => `<option value="${escapeHtml(t.id)}">Duplicar com #${t.index} ${escapeHtml(t.name)}</option>`)
+          .join('');
+        dupControl = `<select class="clone-select" data-act="duplicate" data-id="${escapeHtml(m.id)}"><option value="">Duplicar com...</option>${opts}</select>`;
+      }
+
+      card.innerHTML = `
+        <div class="monitor-top">
+          <div class="monitor-info">
+            <div class="monitor-index">${m.index}</div>
+            <div class="monitor-meta">
+              <div class="monitor-name-row">
+                <span class="monitor-name">${escapeHtml(m.name)}</span>
+                ${badges.join('')}
+              </div>
+              <div class="monitor-details">
+                <span>${escapeHtml(m.connector)}</span>
+                <span>•</span>
+                <span>${resLabel}</span>
+              </div>
+            </div>
+          </div>
+          <label class="switch" title="${m.enabled ? 'Desativar monitor' : 'Ativar monitor'}">
+            <input type="checkbox" ${m.enabled ? 'checked' : ''} ${!canDisable ? 'disabled' : ''} data-act="toggle" data-id="${escapeHtml(m.id)}" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="monitor-actions">
+          ${m.enabled && !m.is_primary ? `<button class="btn btn-sm" data-act="primary" data-id="${escapeHtml(m.id)}">★ Principal</button>` : ''}
+          ${activeMonitors.length > 1 || !m.enabled ? `<button class="btn btn-sm" data-act="solo" data-id="${escapeHtml(m.id)}">Somente este</button>` : ''}
+          ${dupControl}
+        </div>
+      `;
+
+      // Bind card events
+      const toggle = card.querySelector('input[data-act="toggle"]');
+      toggle.addEventListener('change', (e) => {
+        postAction('set_monitor_enabled', { id: m.id, enabled: e.target.checked });
+      });
+
+      const primaryBtn = card.querySelector('button[data-act="primary"]');
+      if (primaryBtn) {
+        primaryBtn.addEventListener('click', () => postAction('set_primary_monitor', { id: m.id }));
+      }
+
+      const soloBtn = card.querySelector('button[data-act="solo"]');
+      if (soloBtn) {
+        soloBtn.addEventListener('click', () => postAction('solo_monitor', { id: m.id }));
+      }
+
+      const extendBtn = card.querySelector('button[data-act="extend"]');
+      if (extendBtn) {
+        extendBtn.addEventListener('click', () => postAction('extend_monitor', { id: m.id }));
+      }
+
+      const dupSelect = card.querySelector('select[data-act="duplicate"]');
+      if (dupSelect) {
+        dupSelect.addEventListener('change', (e) => {
+          const hostId = e.target.value;
+          if (hostId) {
+            postAction('duplicate_monitor_with', { id: m.id, host_id: hostId });
+            e.target.value = '';
+          }
+        });
+      }
+
+      list.appendChild(card);
+    }
+
+    requestAnimationFrame(renderMonitorMap);
+  }
+
+  function renderAudioList(containerId, devices, isInput) {
+    const list = document.getElementById(containerId);
+    list.innerHTML = '';
+
+    if (!devices || !devices.length) {
+      list.innerHTML = `<div class="empty-hint">Nenhum dispositivo de ${isInput ? 'entrada' : 'saída'} ativo.</div>`;
+      return;
+    }
+
+    for (const dev of devices) {
+      const card = document.createElement('div');
+      card.className = 'audio-card' + (dev.is_default ? ' default-device' : '');
+
+      const hasSessions = !isInput && dev.sessions && dev.sessions.length > 0;
+      const isExpanded = state.expandedDevices.has(dev.id);
+
+      card.innerHTML = `
+        <div class="audio-header">
+          <button class="audio-select-btn" title="Definir como dispositivo padrão">
+            <span class="audio-radio"><span class="audio-radio-dot"></span></span>
+            <span class="audio-icon">${deviceIconSvg(dev.icon_kind)}</span>
+            <span class="audio-names">
+              <div class="audio-name">${escapeHtml(dev.short_name)}</div>
+              ${dev.subtitle ? `<div class="audio-sub">${escapeHtml(dev.subtitle)}</div>` : ''}
+            </span>
+          </button>
+          ${hasSessions ? `<button class="expand-btn" data-expand>${isExpanded ? 'Ocultar' : `Apps (${dev.sessions.length})`}</button>` : ''}
+        </div>
+        <div class="slider-row">
+          <button class="mute-btn ${dev.muted ? 'muted' : ''}" title="${dev.muted ? 'Ativar som' : 'Silenciar'}">
+            ${volumeIconSvg(dev.volume, dev.muted)}
+          </button>
+          <input class="vol-slider ${dev.muted ? 'muted' : ''}" type="range" min="0" max="100" value="${dev.volume}" style="background: ${sliderBackground(dev.volume, dev.muted)}" />
+          <span class="vol-num">${dev.volume}%</span>
+        </div>
+      `;
+
+      // Click device header to set default
+      card.querySelector('.audio-select-btn').addEventListener('click', () => {
+        if (!dev.is_default) {
+          postAction('set_default_audio', { id: dev.id });
+        }
+      });
+
+      // Master mute
+      const muteBtn = card.querySelector('.mute-btn');
+      const slider = card.querySelector('.vol-slider');
+      const volNum = card.querySelector('.vol-num');
+
+      muteBtn.addEventListener('click', () => {
+        dev.muted = !dev.muted;
+        muteBtn.classList.toggle('muted', dev.muted);
+        muteBtn.innerHTML = volumeIconSvg(dev.volume, dev.muted);
+        slider.classList.toggle('muted', dev.muted);
+        slider.style.background = sliderBackground(dev.volume, dev.muted);
+        postAction('set_device_mute', { id: dev.id, muted: dev.muted });
+      });
+
+      let devDebounce = null;
+      const updateDevVol = (val) => {
+        val = Math.max(0, Math.min(100, Number(val)));
+        dev.volume = val;
+        if (val > 0 && dev.muted) {
+          dev.muted = false;
+          muteBtn.classList.remove('muted');
+          slider.classList.remove('muted');
+        }
+        slider.value = val;
+        slider.style.background = sliderBackground(val, dev.muted);
+        volNum.textContent = val + '%';
+        muteBtn.innerHTML = volumeIconSvg(val, dev.muted);
+        clearTimeout(devDebounce);
+        devDebounce = setTimeout(() => {
+          postAction('set_device_volume', { id: dev.id, volume: val });
+        }, 16);
+      };
+
+      slider.addEventListener('input', (e) => updateDevVol(e.target.value));
+      slider.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 4 : -4;
+        updateDevVol(dev.volume + delta);
+      }, { passive: false });
+
+      // Sessions toggle + list
+      if (hasSessions) {
+        const expBtn = card.querySelector('[data-expand]');
+        const sessBox = document.createElement('div');
+        sessBox.className = 'sessions-box' + (isExpanded ? '' : ' collapsed');
+
+        expBtn.addEventListener('click', () => {
+          if (state.expandedDevices.has(dev.id)) {
+            state.expandedDevices.delete(dev.id);
+            sessBox.classList.add('collapsed');
+            expBtn.textContent = `Apps (${dev.sessions.length})`;
+          } else {
+            state.expandedDevices.add(dev.id);
+            sessBox.classList.remove('collapsed');
+            expBtn.textContent = 'Ocultar';
+          }
+        });
+
+        for (const s of dev.sessions) {
+          const row = document.createElement('div');
+          row.className = 'session-row';
+          const initial = (s.name || 'A').trim().charAt(0).toUpperCase();
+          row.innerHTML = `
+            <div class="session-badge ${s.active ? 'active-app' : ''}" title="${s.active ? 'Tocando áudio' : 'Inativo'}">${escapeHtml(initial)}</div>
+            <div class="session-main">
+              <div class="session-top">
+                <span class="session-name">${escapeHtml(s.name)}</span>
+              </div>
+              <div class="session-controls">
+                <button class="mute-btn ${s.muted ? 'muted' : ''}" title="${s.muted ? 'Ativar som' : 'Silenciar'}">
+                  ${volumeIconSvg(s.volume, s.muted)}
+                </button>
+                <input class="vol-slider ${s.muted ? 'muted' : ''}" type="range" min="0" max="100" value="${s.volume}" style="background: ${sliderBackground(s.volume, s.muted)}" />
+                <span class="vol-num">${s.volume}%</span>
+              </div>
+            </div>
+          `;
+
+          const sMute = row.querySelector('.mute-btn');
+          const sSlider = row.querySelector('.vol-slider');
+          const sNum = row.querySelector('.vol-num');
+
+          sMute.addEventListener('click', () => {
+            s.muted = !s.muted;
+            sMute.classList.toggle('muted', s.muted);
+            sMute.innerHTML = volumeIconSvg(s.volume, s.muted);
+            sSlider.classList.toggle('muted', s.muted);
+            sSlider.style.background = sliderBackground(s.volume, s.muted);
+            postAction('set_session_mute', { device_id: dev.id, session_id: s.session_id, muted: s.muted });
+          });
+
+          let sDebounce = null;
+          const updateSessVol = (val) => {
+            val = Math.max(0, Math.min(100, Number(val)));
+            s.volume = val;
+            if (val > 0 && s.muted) {
+              s.muted = false;
+              sMute.classList.remove('muted');
+              sSlider.classList.remove('muted');
+            }
+            sSlider.value = val;
+            sSlider.style.background = sliderBackground(val, s.muted);
+            sNum.textContent = val + '%';
+            sMute.innerHTML = volumeIconSvg(val, s.muted);
+            clearTimeout(sDebounce);
+            sDebounce = setTimeout(() => {
+              postAction('set_session_volume', { device_id: dev.id, session_id: s.session_id, volume: val });
+            }, 16);
+          };
+
+          sSlider.addEventListener('input', (e) => updateSessVol(e.target.value));
+          sSlider.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            updateSessVol(s.volume + (e.deltaY < 0 ? 4 : -4));
+          }, { passive: false });
+
+          sessBox.appendChild(row);
+        }
+
+        card.appendChild(sessBox);
+      }
+
+      list.appendChild(card);
+    }
+  }
+
+  function renderPresets() {
+    const list = document.getElementById('preset-list');
+    list.innerHTML = '';
+    if (!state.presets.length) {
+      list.innerHTML = '<div class="empty-hint">Salve combinações de monitores + saída de áudio para alternar em 1 clique.</div>';
+      return;
+    }
+
+    for (const p of state.presets) {
+      const card = document.createElement('div');
+      card.className = 'preset-card';
+      const audioLabel = p.audio_device_name ? ` · ${p.audio_device_name}` : '';
+      card.innerHTML = `
+        <div class="preset-meta">
+          <div class="preset-name">${escapeHtml(p.name)}</div>
+          <div class="preset-desc">${escapeHtml(p.summary + audioLabel)}</div>
+        </div>
+        <div class="preset-actions">
+          <button class="btn btn-sm btn-accent" data-apply>Aplicar</button>
+          <button class="btn btn-sm btn-danger" data-del title="Remover perfil">✕</button>
+        </div>
+      `;
+      card.querySelector('[data-apply]').addEventListener('click', () => {
+        postAction('apply_preset', { id: p.id });
+      });
+      card.querySelector('[data-del]').addEventListener('click', () => {
+        postAction('delete_preset', { id: p.id });
+      });
+      list.appendChild(card);
+    }
+  }
+
+  function updateTabVisibility() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === state.tab);
+    });
+    document.getElementById('sec-monitors').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'monitors');
+    document.getElementById('sec-audio').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'audio');
+    document.getElementById('sec-presets').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'presets');
+    if (state.tab === 'all' || state.tab === 'monitors') {
+      requestAnimationFrame(renderMonitorMap);
+    }
+  }
+
+  function render() {
+    updateTabVisibility();
+    renderMonitors();
+    renderAudioList('audio-output-list', state.audio.outputs, false);
+    renderAudioList('audio-input-list', state.audio.inputs, true);
+    renderPresets();
+  }
+
+  // Wire global UI events
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      updateTabVisibility();
+    });
+  });
+
+  document.getElementById('btn-open-desktop').addEventListener('click', () => postAction('open_desktop'));
+  document.getElementById('btn-pin').addEventListener('click', () => postAction('toggle_pin'));
+  document.getElementById('btn-refresh').addEventListener('click', () => postAction('refresh'));
+  document.getElementById('btn-close').addEventListener('click', () => postAction('hide'));
+  document.getElementById('btn-extend-all').addEventListener('click', () => postAction('extend_all'));
+  document.getElementById('btn-duplicate-all').addEventListener('click', () => postAction('duplicate_all'));
+
+  document.getElementById('btn-toggle-inputs').addEventListener('click', (e) => {
+    state.showInputs = !state.showInputs;
+    document.getElementById('audio-input-list').style.display = state.showInputs ? 'flex' : 'none';
+    e.target.textContent = state.showInputs ? 'Ocultar' : 'Mostrar';
+  });
+
+  const presetInput = document.getElementById('preset-name-input');
+  const savePreset = () => {
+    const name = presetInput.value.trim();
+    if (!name) {
+      showToast('Digite um nome para o perfil.', true);
+      presetInput.focus();
+      return;
+    }
+    postAction('save_preset', { name });
+    presetInput.value = '';
+  };
+  document.getElementById('btn-save-preset').addEventListener('click', savePreset);
+  presetInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') savePreset();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      postAction('hide');
+    }
+  });
+
+  // Request initial state once DOM is ready
+  postAction('ready');
+</script>
+</body>
+</html>
