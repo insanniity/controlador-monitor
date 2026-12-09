@@ -149,9 +149,9 @@
   /* Tabs */
   .tabs {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-    padding: 8px 12px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--border-subtle);
     background: rgba(0, 0, 0, 0.14);
     flex-shrink: 0;
@@ -902,6 +902,27 @@
     flex-shrink: 0;
   }
 
+  .sys-row {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sys-label {
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .sys-sub {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+
   .empty-hint {
     text-align: center;
     color: var(--text-muted);
@@ -1000,8 +1021,9 @@
 
   <nav class="tabs" role="tablist">
     <button class="tab-btn active" data-tab="all">Tudo</button>
-    <button class="tab-btn" data-tab="monitors">Monitores</button>
+    <button class="tab-btn" data-tab="monitors">Telas</button>
     <button class="tab-btn" data-tab="audio">Áudio</button>
+    <button class="tab-btn" data-tab="system">PC</button>
     <button class="tab-btn" data-tab="presets">Perfis</button>
   </nav>
 
@@ -1044,6 +1066,75 @@
       <div class="card-list" id="audio-input-list" style="display: none;"></div>
     </section>
 
+    <!-- PC SYSTEM SECTION -->
+    <section class="section" id="sec-system">
+      <div class="section-header">
+        <span class="section-title">PC — Trabalho &amp; Jogos</span>
+      </div>
+      <div class="quick-bar">
+        <button class="btn btn-accent" id="btn-mode-gaming">🎮 Modo Jogos</button>
+        <button class="btn" id="btn-mode-work">💼 Modo Trabalho</button>
+      </div>
+      <div class="sys-row">
+        <span class="sys-label">Energia</span>
+        <select class="clone-select" id="sel-power-plan" style="max-width: 220px;"></select>
+      </div>
+      <div class="card-list" id="sys-toggles-box">
+        <div class="sys-row">
+          <div>
+            <div class="sys-label">Aceleração do Mouse</div>
+            <div class="sys-sub" id="fly-accel-sub">Desativada = Mira 1:1</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="fly-chk-accel" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="sys-row" style="flex-direction:column; align-items:stretch; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="sys-label">Velocidade do Mouse</span>
+            <span class="vol-num" id="fly-mouse-speed-val">10</span>
+          </div>
+          <input class="vol-slider" id="fly-rng-mouse" type="range" min="1" max="20" value="10" />
+        </div>
+        <div class="sys-row">
+          <span class="sys-label">Modo Jogo do Windows</span>
+          <label class="switch">
+            <input type="checkbox" id="fly-chk-gamemode" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="sys-row">
+          <span class="sys-label">Não Perturbe (Notificações)</span>
+          <label class="switch">
+            <input type="checkbox" id="fly-chk-dnd" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="sys-row">
+          <span class="sys-label">Manter Acordado (Cafeína)</span>
+          <label class="switch">
+            <input type="checkbox" id="fly-chk-awake" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="sys-row">
+          <span class="sys-label">Tema Escuro do Windows</span>
+          <label class="switch">
+            <input type="checkbox" id="fly-chk-dark" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="sys-row">
+          <span class="sys-label">Iniciar com o Windows</span>
+          <label class="switch">
+            <input type="checkbox" id="fly-chk-autostart" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+      </div>
+    </section>
+
     <!-- PRESETS SECTION -->
     <section class="section" id="sec-presets">
       <div class="section-header">
@@ -1068,6 +1159,17 @@
     expandedDevices: new Set(),
     display: { monitors: [], active_count: 0, topology_summary: '' },
     audio: { outputs: [], inputs: [], default_output_id: null, default_input_id: null },
+    system: {
+      power_plans: [],
+      active_power_guid: null,
+      mouse_accel: false,
+      mouse_speed: 10,
+      game_mode: true,
+      dnd_notifications: false,
+      dark_theme: true,
+      keep_awake: false,
+      auto_start: false,
+    },
     presets: [],
     busy: false,
   };
@@ -1084,7 +1186,23 @@
     }, isError ? 3400 : 1900);
   }
 
+  const DISPLAY_ACTIONS = new Set([
+    'set_monitor_enabled',
+    'set_primary_monitor',
+    'set_monitor_hz',
+    'duplicate_monitor_with',
+    'extend_monitor',
+    'extend_all',
+    'duplicate_all',
+    'solo_monitor',
+    'apply_preset',
+  ]);
+
   function postAction(action, payload = {}) {
+    if (DISPLAY_ACTIONS.has(action)) {
+      if (state.busy) return;
+      state.busy = true;
+    }
     if (window.ipc && typeof window.ipc.postMessage === 'function') {
       window.ipc.postMessage(JSON.stringify({ action, payload }));
     }
@@ -1095,6 +1213,7 @@
     if (msg.type === 'state') {
       state.display = msg.display || state.display;
       state.audio = msg.audio || state.audio;
+      state.system = msg.system || state.system;
       state.presets = msg.presets || state.presets;
       state.busy = false;
       // Auto-expand default output device sessions on first load
@@ -1267,6 +1386,12 @@
         dupControl = `<select class="clone-select" data-act="duplicate" data-id="${escapeHtml(m.id)}"><option value="">Duplicar com...</option>${opts}</select>`;
       }
 
+      const hzControl = (m.enabled && m.available_hz && m.available_hz.length > 1)
+        ? `<select class="clone-select" data-act="hz" title="Taxa de atualização">${m.available_hz
+            .map(hz => `<option value="${hz}" ${hz === m.refresh_hz ? 'selected' : ''}>${hz}Hz</option>`)
+            .join('')}</select>`
+        : '';
+
       card.innerHTML = `
         <div class="monitor-top">
           <div class="monitor-info">
@@ -1291,6 +1416,7 @@
         <div class="monitor-actions">
           ${m.enabled && !m.is_primary ? `<button class="btn btn-sm" data-act="primary" data-id="${escapeHtml(m.id)}">★ Principal</button>` : ''}
           ${activeMonitors.length > 1 || !m.enabled ? `<button class="btn btn-sm" data-act="solo" data-id="${escapeHtml(m.id)}">Somente este</button>` : ''}
+          ${hzControl}
           ${dupControl}
         </div>
       `;
@@ -1323,6 +1449,16 @@
           if (hostId) {
             postAction('duplicate_monitor_with', { id: m.id, host_id: hostId });
             e.target.value = '';
+          }
+        });
+      }
+
+      const hzSelect = card.querySelector('select[data-act="hz"]');
+      if (hzSelect) {
+        hzSelect.addEventListener('change', (e) => {
+          const hz = Number(e.target.value);
+          if (hz > 0 && hz !== m.refresh_hz) {
+            postAction('set_monitor_hz', { id: m.id, hz });
           }
         });
       }
@@ -1535,12 +1671,39 @@
     }
   }
 
+  function renderSystem() {
+    const sys = state.system || {};
+    const sel = document.getElementById('sel-power-plan');
+    const plans = sys.power_plans || [];
+    sel.innerHTML = plans
+      .map(p => `<option value="${escapeHtml(p.guid)}" ${p.is_active ? 'selected' : ''}>${escapeHtml(p.name)}</option>`)
+      .join('');
+
+    document.getElementById('fly-chk-accel').checked = !!sys.mouse_accel;
+    document.getElementById('fly-accel-sub').textContent = sys.mouse_accel
+      ? 'Ativada (curva dinâmica)'
+      : 'Desativada = Mira 1:1';
+    const spd = sys.mouse_speed || 10;
+    const rng = document.getElementById('fly-rng-mouse');
+    rng.value = spd;
+    rng.style.background = sliderBackground(((spd - 1) / 19) * 100, false);
+    document.getElementById('fly-mouse-speed-val').textContent = String(spd);
+
+    document.getElementById('fly-chk-gamemode').checked = !!sys.game_mode;
+    document.getElementById('fly-chk-dnd').checked = !!sys.dnd_notifications;
+    document.getElementById('fly-chk-awake').checked = !!sys.keep_awake;
+    document.getElementById('fly-chk-dark').checked = !!sys.dark_theme;
+    document.getElementById('fly-chk-autostart').checked = !!sys.auto_start;
+  }
+
   function updateTabVisibility() {
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === state.tab);
     });
     document.getElementById('sec-monitors').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'monitors');
     document.getElementById('sec-audio').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'audio');
+    document.getElementById('sec-system').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'system');
+    document.getElementById('sys-toggles-box').style.display = state.tab === 'system' ? 'flex' : 'none';
     document.getElementById('sec-presets').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'presets');
     if (state.tab === 'all' || state.tab === 'monitors') {
       requestAnimationFrame(renderMonitorMap);
@@ -1552,6 +1715,7 @@
     renderMonitors();
     renderAudioList('audio-output-list', state.audio.outputs, false);
     renderAudioList('audio-input-list', state.audio.inputs, true);
+    renderSystem();
     renderPresets();
   }
 
@@ -1569,6 +1733,26 @@
   document.getElementById('btn-close').addEventListener('click', () => postAction('hide'));
   document.getElementById('btn-extend-all').addEventListener('click', () => postAction('extend_all'));
   document.getElementById('btn-duplicate-all').addEventListener('click', () => postAction('duplicate_all'));
+
+  document.getElementById('btn-mode-gaming').addEventListener('click', () => postAction('apply_quick_mode', { mode: 'gaming' }));
+  document.getElementById('btn-mode-work').addEventListener('click', () => postAction('apply_quick_mode', { mode: 'work' }));
+  document.getElementById('sel-power-plan').addEventListener('change', (e) => {
+    if (e.target.value) postAction('set_power_plan', { guid: e.target.value });
+  });
+  document.getElementById('fly-chk-accel').addEventListener('change', (e) => postAction('set_mouse_accel', { enabled: e.target.checked }));
+  let flyMouseTimer = null;
+  document.getElementById('fly-rng-mouse').addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    e.target.style.background = sliderBackground(((val - 1) / 19) * 100, false);
+    document.getElementById('fly-mouse-speed-val').textContent = String(val);
+    clearTimeout(flyMouseTimer);
+    flyMouseTimer = setTimeout(() => postAction('set_mouse_speed', { speed: val }), 25);
+  });
+  document.getElementById('fly-chk-gamemode').addEventListener('change', (e) => postAction('set_game_mode', { enabled: e.target.checked }));
+  document.getElementById('fly-chk-dnd').addEventListener('change', (e) => postAction('set_dnd_notifications', { enabled: e.target.checked }));
+  document.getElementById('fly-chk-awake').addEventListener('change', (e) => postAction('set_keep_awake', { enabled: e.target.checked }));
+  document.getElementById('fly-chk-dark').addEventListener('change', (e) => postAction('set_dark_theme', { dark: e.target.checked }));
+  document.getElementById('fly-chk-autostart').addEventListener('change', (e) => postAction('set_auto_start', { enabled: e.target.checked }));
 
   document.getElementById('btn-toggle-inputs').addEventListener('click', (e) => {
     state.showInputs = !state.showInputs;

@@ -3,6 +3,7 @@
 mod audio;
 mod display;
 mod presets;
+mod system;
 mod tray;
 
 use serde::{Deserialize, Serialize};
@@ -64,6 +65,7 @@ struct FullStateMessage {
     kind: &'static str,
     display: display::DisplayState,
     audio: audio::AudioState,
+    system: system::SystemState,
     presets: Vec<presets::SavedPreset>,
 }
 
@@ -245,11 +247,13 @@ fn build_full_state(toast_target: Option<&WebView>) -> FullStateMessage {
         }
     });
     let saved = presets::load_presets();
+    let sys = system::get_system_state();
 
     FullStateMessage {
         kind: "state",
         display: disp,
         audio: aud,
+        system: sys,
         presets: saved,
     }
 }
@@ -278,6 +282,8 @@ fn handle_cli_probe() -> bool {
             Ok(a) => println!("AUDIO: {}", serde_json::to_string_pretty(&a).unwrap()),
             Err(e) => eprintln!("AUDIO ERROR: {}", e),
         }
+        let sys = system::get_system_state();
+        println!("SYSTEM: {}", serde_json::to_string_pretty(&sys).unwrap());
         return true;
     }
     false
@@ -427,6 +433,14 @@ fn main() {
                     show_flyout(&flyout_window);
                     flyout_visible = true;
                     push_state_both(&flyout_webview, &desktop_webview, Some(&flyout_webview));
+                }
+                tray::MENU_MODE_GAMING => {
+                    let _ = system::apply_quick_mode("gaming");
+                    push_state_both(&flyout_webview, &desktop_webview, None);
+                }
+                tray::MENU_MODE_WORK => {
+                    let _ = system::apply_quick_mode("work");
+                    push_state_both(&flyout_webview, &desktop_webview, None);
                 }
                 tray::MENU_EXTEND_ALL => {
                     suppress_blur_until = Instant::now() + Duration::from_millis(1200);
@@ -632,6 +646,158 @@ fn main() {
                             }
                         }
                     }
+                    "set_monitor_hz" => {
+                        let id = cmd.payload["id"].as_str().unwrap_or("");
+                        let hz = cmd.payload["hz"].as_u64().unwrap_or(60) as u32;
+                        suppress_blur_until = Instant::now() + Duration::from_millis(1200);
+                        match display::set_monitor_refresh_rate(id, hz) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(active_wv, &format!("Taxa alterada para {} Hz", hz), false);
+                            }
+                            Err(e) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(active_wv, &e, true);
+                            }
+                        }
+                    }
+                    "apply_quick_mode" => {
+                        let mode = cmd.payload["mode"].as_str().unwrap_or("");
+                        match system::apply_quick_mode(mode) {
+                            Ok((_, msg)) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(active_wv, &msg, false);
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_power_plan" => {
+                        let guid = cmd.payload["guid"].as_str().unwrap_or("");
+                        match system::set_power_plan(guid) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(active_wv, "Plano de energia alterado", false);
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_mouse_accel" => {
+                        let enabled = cmd.payload["enabled"].as_bool().unwrap_or(false);
+                        match system::set_mouse_accel(enabled) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(
+                                    active_wv,
+                                    if enabled {
+                                        "Aceleração do mouse ativada"
+                                    } else {
+                                        "Aceleração desativada (Mira 1:1)"
+                                    },
+                                    false,
+                                );
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_mouse_speed" => {
+                        let speed = cmd.payload["speed"].as_u64().unwrap_or(10) as u32;
+                        match system::set_mouse_speed(speed) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_game_mode" => {
+                        let enabled = cmd.payload["enabled"].as_bool().unwrap_or(true);
+                        match system::set_game_mode(enabled) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(
+                                    active_wv,
+                                    if enabled {
+                                        "Modo Jogo do Windows ativado"
+                                    } else {
+                                        "Modo Jogo do Windows desativado"
+                                    },
+                                    false,
+                                );
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_dnd_notifications" => {
+                        let enabled = cmd.payload["enabled"].as_bool().unwrap_or(false);
+                        match system::set_dnd_notifications(enabled) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(
+                                    active_wv,
+                                    if enabled {
+                                        "Não Perturbe ativado (notificações silenciadas)"
+                                    } else {
+                                        "Notificações reativadas"
+                                    },
+                                    false,
+                                );
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_dark_theme" => {
+                        let dark = cmd.payload["dark"].as_bool().unwrap_or(true);
+                        match system::set_dark_theme(dark) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(
+                                    active_wv,
+                                    if dark {
+                                        "Tema Escuro do Windows ativado"
+                                    } else {
+                                        "Tema Claro do Windows ativado"
+                                    },
+                                    false,
+                                );
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_keep_awake" => {
+                        let enabled = cmd.payload["enabled"].as_bool().unwrap_or(false);
+                        match system::set_keep_awake(enabled) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(
+                                    active_wv,
+                                    if enabled {
+                                        "Modo Cafeína ativado (tela não desligará)"
+                                    } else {
+                                        "Modo Cafeína desativado"
+                                    },
+                                    false,
+                                );
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
+                    "set_auto_start" => {
+                        let enabled = cmd.payload["enabled"].as_bool().unwrap_or(false);
+                        match system::set_auto_start(enabled) {
+                            Ok(_) => {
+                                push_state_both(&flyout_webview, &desktop_webview, Some(active_wv));
+                                send_toast(
+                                    active_wv,
+                                    if enabled {
+                                        "App configurado para iniciar com o Windows"
+                                    } else {
+                                        "Inicialização automática removida"
+                                    },
+                                    false,
+                                );
+                            }
+                            Err(e) => send_toast(active_wv, &e, true),
+                        }
+                    }
                     "set_default_audio" => {
                         let id = cmd.payload["id"].as_str().unwrap_or("");
                         match audio::set_default_device(id) {
@@ -680,12 +846,14 @@ fn main() {
                         match (display::get_display_state(), audio::get_audio_state()) {
                             (Ok(disp), Ok(aud)) => {
                                 let audio_dev = aud.outputs.iter().find(|d| d.is_default);
+                                let sys = system::get_system_state();
                                 let preset = presets::SavedPreset {
                                     id: presets::slug_id(name),
                                     name: name.to_string(),
                                     monitors: display::snapshot_preset_entries(&disp),
                                     audio_device_id: audio_dev.map(|d| d.id.clone()),
                                     audio_device_name: audio_dev.map(|d| d.short_name.clone()),
+                                    system: Some(system::snapshot_system(&sys)),
                                     summary: disp.topology_summary.clone(),
                                 };
                                 match presets::upsert_preset(preset) {
@@ -712,6 +880,9 @@ fn main() {
                                 if let Err(e) = audio::set_default_device(dev_id) {
                                     errors.push(e);
                                 }
+                            }
+                            if let Some(sys_snap) = &preset.system {
+                                errors.extend(system::apply_system_snapshot(sys_snap));
                             }
                             if flyout_visible {
                                 position_flyout_bottom_right(&flyout_window);

@@ -1,4 +1,5 @@
 use crate::display::MonitorPresetEntry;
+use crate::system::SystemPresetSnapshot;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,6 +11,8 @@ pub struct SavedPreset {
     pub monitors: Vec<MonitorPresetEntry>,
     pub audio_device_id: Option<String>,
     pub audio_device_name: Option<String>,
+    #[serde(default)]
+    pub system: Option<SystemPresetSnapshot>,
     pub summary: String,
 }
 
@@ -108,6 +111,7 @@ mod tests {
             }],
             audio_device_id: Some("{dev-1}".to_string()),
             audio_device_name: Some("Headset".to_string()),
+            system: None,
             summary: "Estendido (3 monitores)".to_string(),
         };
 

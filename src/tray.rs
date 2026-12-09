@@ -3,6 +3,8 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 pub const MENU_OPEN_DESKTOP: &str = "open_desktop";
 pub const MENU_TOGGLE: &str = "toggle";
+pub const MENU_MODE_GAMING: &str = "mode_gaming";
+pub const MENU_MODE_WORK: &str = "mode_work";
 pub const MENU_EXTEND_ALL: &str = "extend_all";
 pub const MENU_DUPLICATE_ALL: &str = "duplicate_all";
 pub const MENU_QUIT: &str = "quit";
@@ -82,12 +84,17 @@ pub fn create_tray_icon() -> Result<TrayIcon, String> {
     let menu = Menu::new();
     let desktop_item = MenuItem::with_id(MENU_OPEN_DESKTOP, "Abrir Painel Completo", true, None);
     let toggle_item = MenuItem::with_id(MENU_TOGGLE, "Abrir Painel Rápido", true, None);
+    let gaming_item = MenuItem::with_id(MENU_MODE_GAMING, "Modo Jogos (Desempenho + Foco)", true, None);
+    let work_item = MenuItem::with_id(MENU_MODE_WORK, "Modo Trabalho (Equilibrado)", true, None);
     let extend_item = MenuItem::with_id(MENU_EXTEND_ALL, "Estender Todos os Monitores", true, None);
     let dup_item = MenuItem::with_id(MENU_DUPLICATE_ALL, "Duplicar Todos os Monitores", true, None);
     let quit_item = MenuItem::with_id(MENU_QUIT, "Fechar", true, None);
 
     menu.append(&desktop_item)
         .and_then(|_| menu.append(&toggle_item))
+        .and_then(|_| menu.append(&PredefinedMenuItem::separator()))
+        .and_then(|_| menu.append(&gaming_item))
+        .and_then(|_| menu.append(&work_item))
         .and_then(|_| menu.append(&PredefinedMenuItem::separator()))
         .and_then(|_| menu.append(&extend_item))
         .and_then(|_| menu.append(&dup_item))

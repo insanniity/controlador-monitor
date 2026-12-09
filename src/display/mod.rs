@@ -18,6 +18,7 @@ pub struct MonitorInfo {
     pub x: i32,
     pub y: i32,
     pub refresh_hz: u32,
+    pub available_hz: Vec<u32>,
     /// If duplicated with other active monitors, all monitors in the group share the same clone_group id.
     pub clone_group: Option<u32>,
     /// Friendly label of the clone group peers, if any
@@ -181,6 +182,11 @@ pub fn move_monitor_order(monitor_id: &str, move_left: bool) -> Result<DisplaySt
     win32::query_display_state()
 }
 
+pub fn set_monitor_refresh_rate(monitor_id: &str, hz: u32) -> Result<DisplayState, String> {
+    win32::set_monitor_refresh_rate(monitor_id, hz)?;
+    win32::query_display_state()
+}
+
 pub fn apply_monitor_preset(entries: &[MonitorPresetEntry]) -> Result<DisplayState, String> {
     win32::apply_monitor_preset(entries)?;
     win32::query_display_state()
@@ -236,6 +242,7 @@ mod tests {
             x: 0,
             y: 0,
             refresh_hz: 60,
+            available_hz: vec![60],
             clone_group,
             cloned_with: vec![],
             adapter_low: 1,

@@ -964,6 +964,152 @@
     color: #fecaca;
   }
 
+  /* PC Work & Gaming Controls */
+  .mode-hero-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .mode-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .mode-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--accent-border);
+  }
+
+  .mode-card:active {
+    transform: scale(0.985);
+  }
+
+  .mode-card.gaming {
+    background: linear-gradient(135deg, rgba(96, 205, 255, 0.1) 0%, var(--bg-card) 62%);
+  }
+
+  .mode-card.work {
+    background: linear-gradient(135deg, rgba(74, 222, 128, 0.09) 0%, var(--bg-card) 62%);
+  }
+
+  .mode-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mode-card-title {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .mode-card-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  .setting-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .setting-info {
+    min-width: 0;
+  }
+
+  .setting-name {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .setting-desc {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-top: 1px;
+  }
+
+  .plan-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+  }
+
+  .plan-btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+  }
+
+  .plan-btn:active {
+    transform: scale(0.99);
+  }
+
+  .plan-btn.active {
+    border-color: var(--accent-border);
+    background: linear-gradient(90deg, rgba(96, 205, 255, 0.11) 0%, var(--bg-card) 75%);
+  }
+
+  .plan-btn-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .plan-btn.active .radio {
+    border-color: var(--accent);
+  }
+
+  .plan-btn.active .radio-dot {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .quick-pc-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       transition-duration: 0.01ms !important;
@@ -1013,6 +1159,13 @@
         </span>
         <span class="nav-badge" id="nav-badge-audio">0</span>
       </button>
+      <button class="nav-item" data-view="system">
+        <span class="nav-item-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          PC &amp; Modos
+        </span>
+        <span class="nav-badge" id="nav-badge-system">PC</span>
+      </button>
       <button class="nav-item" data-view="presets">
         <span class="nav-item-left">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
@@ -1055,6 +1208,17 @@
     <main class="workspace">
       <!-- VIEW: OVERVIEW -->
       <div class="view active" id="view-overview">
+        <section class="panel">
+          <div class="quick-pc-bar">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-accent" id="btn-ov-mode-gaming">🎮 Modo Jogos</button>
+              <button class="btn" id="btn-ov-mode-work">💼 Modo Trabalho</button>
+              <button class="btn btn-sm" data-goto="system">Configurar PC →</button>
+            </div>
+            <div class="badge-row" id="overview-system-badges"></div>
+          </div>
+        </section>
+
         <section class="panel">
           <div class="panel-header">
             <div>
@@ -1125,6 +1289,148 @@
         </section>
       </div>
 
+      <!-- VIEW: SYSTEM (WORK & GAMING) -->
+      <div class="view" id="view-system">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Modos 1-Clique (Trabalho &amp; Jogos)</div>
+              <div class="panel-subtitle">Ajusta plano de energia, aceleração do mouse, Modo Jogo, notificações e suspensão de tela de uma vez.</div>
+            </div>
+          </div>
+          <div class="mode-hero-grid">
+            <button class="mode-card gaming" id="btn-sys-mode-gaming">
+              <div class="mode-card-head">
+                <span class="mode-card-title">🎮 Modo Jogos</span>
+                <span class="pill pill-accent">Aplicar em 1 clique</span>
+              </div>
+              <div class="mode-card-desc">
+                Ativa o plano de energia de maior desempenho (Atlas / Alto Desempenho), desliga aceleração do mouse (mira 1:1), liga Modo Jogo do Windows, silencia notificações e mantém a tela acordada.
+              </div>
+            </button>
+            <button class="mode-card work" id="btn-sys-mode-work">
+              <div class="mode-card-head">
+                <span class="mode-card-title">💼 Modo Trabalho</span>
+                <span class="pill pill-green">Aplicar em 1 clique</span>
+              </div>
+              <div class="mode-card-desc">
+                Muda para plano de energia Equilibrado (menos calor e ruído), desativa Modo Jogo, reativa notificações do Windows para mensagens/reuniões e restaura suspensão normal.
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <div class="grid-2">
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Plano de Energia do Windows</div>
+                  <div class="panel-subtitle">Alternância nativa imediata entre esquemas de energia.</div>
+                </div>
+              </div>
+              <div class="setting-list" id="sys-power-plans"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Mouse (Mira &amp; Produtividade)</div>
+                  <div class="panel-subtitle">Desative a aceleração para precisão 1:1 em jogos FPS ou aumente a velocidade para navegar nos 3 monitores.</div>
+                </div>
+              </div>
+              <div class="setting-list">
+                <div class="setting-row">
+                  <div class="setting-info">
+                    <div class="setting-name">Aceleração do Ponteiro</div>
+                    <div class="setting-desc" id="sys-mouse-accel-desc">Desativada = Mira 1:1 (recomendado para jogos)</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="chk-mouse-accel" />
+                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                  </label>
+                </div>
+                <div class="setting-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <div class="setting-info">
+                      <div class="setting-name">Velocidade do Ponteiro</div>
+                      <div class="setting-desc">Escala nativa do Windows (10 = padrão 1:1)</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      <button class="btn btn-sm" id="btn-mouse-10">10 (Jogos)</button>
+                      <button class="btn btn-sm" id="btn-mouse-14">14 (3 Telas)</button>
+                      <span class="vol-num" id="sys-mouse-speed-val">10</span>
+                    </div>
+                  </div>
+                  <input class="vol-slider" id="rng-mouse-speed" type="range" min="1" max="20" value="10" />
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-title">Foco, Visual &amp; Sistema</div>
+                <div class="panel-subtitle">Atalhos nativos do Windows sem necessidade de reiniciar.</div>
+              </div>
+            </div>
+            <div class="setting-list">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">Modo Jogo do Windows</div>
+                  <div class="setting-desc">Prioriza recursos da CPU/GPU e pausa atualizações em jogos</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chk-game-mode" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">Não Perturbe (Notificações)</div>
+                  <div class="setting-desc">Silencia popups e alertas durante partidas, foco ou reuniões</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chk-dnd" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">Manter PC Acordado (Cafeína)</div>
+                  <div class="setting-desc">Impede que o PC suspenda ou desligue a tela enquanto este app estiver aberto</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chk-keep-awake" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">Tema Escuro do Windows</div>
+                  <div class="setting-desc">Alterna rapidamente entre Modo Escuro e Modo Claro no sistema</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chk-dark-theme" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <div class="setting-name">Iniciar com o Windows</div>
+                  <div class="setting-desc">Abre o Controlador silenciosamente na bandeja ao ligar o PC</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chk-auto-start" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
       <!-- VIEW: PRESETS -->
       <div class="view" id="view-presets">
         <section class="panel">
@@ -1150,18 +1456,44 @@
 
 <script>
   const VIEW_META = {
-    overview: { title: 'Visão Geral', sub: 'Controle unificado dos seus monitores, áudio e perfis rápidos' },
-    monitors: { title: 'Monitores', sub: 'Ligue, desligue, reordene, duplique ou estenda seus monitores' },
+    overview: { title: 'Visão Geral', sub: 'Controle unificado dos seus monitores, áudio e modos do PC' },
+    monitors: { title: 'Monitores', sub: 'Ligue, desligue, mude Hz, reordene, duplique ou estenda seus monitores' },
     audio: { title: 'Mixer de Áudio', sub: 'Troque a saída padrão e ajuste volumes por dispositivo e por aplicativo' },
-    presets: { title: 'Perfis Rápidos', sub: 'Combine monitores e áudio em perfis aplicáveis com 1 clique' },
+    system: { title: 'PC & Modos (Trabalho e Jogos)', sub: 'Energia, precisão do mouse, foco, tema e inicialização com 1 clique' },
+    presets: { title: 'Perfis Rápidos', sub: 'Combine monitores, áudio e configurações do PC em perfis de 1 clique' },
   };
 
   const state = {
     view: 'overview',
+    busy: false,
     display: { monitors: [], active_count: 0, topology_summary: '' },
     audio: { outputs: [], inputs: [], default_output_id: null, default_input_id: null },
+    system: {
+      power_plans: [],
+      active_power_guid: null,
+      mouse_accel: false,
+      mouse_speed: 10,
+      game_mode: true,
+      dnd_notifications: false,
+      dark_theme: true,
+      keep_awake: false,
+      auto_start: false,
+    },
     presets: [],
   };
+
+  const DISPLAY_ACTIONS = new Set([
+    'set_monitor_enabled',
+    'set_primary_monitor',
+    'move_monitor_order',
+    'set_monitor_hz',
+    'duplicate_monitor_with',
+    'extend_monitor',
+    'extend_all',
+    'duplicate_all',
+    'solo_monitor',
+    'apply_preset',
+  ]);
 
   let toastTimer = null;
 
@@ -1174,6 +1506,10 @@
   }
 
   function postAction(action, payload = {}) {
+    if (DISPLAY_ACTIONS.has(action)) {
+      if (state.busy) return;
+      state.busy = true;
+    }
     if (window.ipc && typeof window.ipc.postMessage === 'function') {
       window.ipc.postMessage(JSON.stringify({ action, payload }));
     }
@@ -1183,7 +1519,9 @@
     if (msg.type === 'state') {
       state.display = msg.display || state.display;
       state.audio = msg.audio || state.audio;
+      state.system = msg.system || state.system;
       state.presets = msg.presets || state.presets;
+      state.busy = false;
       render();
     } else if (msg.type === 'toast') {
       showToast(msg.message, !!msg.error);
@@ -1346,6 +1684,12 @@
          <button class="btn btn-sm" data-act="move-right" title="Mover monitor para a direita">Dir →</button>`
       : '';
 
+    const hzHtml = (m.enabled && m.available_hz && m.available_hz.length > 1)
+      ? `<select class="clone-select" data-act="hz" title="Taxa de atualização (Hz)">${m.available_hz
+          .map(hz => `<option value="${hz}" ${hz === m.refresh_hz ? 'selected' : ''}>${hz} Hz</option>`)
+          .join('')}</select>`
+      : '';
+
     card.innerHTML = `
       <div class="monitor-card-top">
         <div class="monitor-id-wrap">
@@ -1364,6 +1708,7 @@
       <div class="monitor-actions">
         ${m.enabled && !m.is_primary ? '<button class="btn btn-sm" data-act="primary">★ Principal</button>' : ''}
         ${activeMonitors.length > 1 || !m.enabled ? '<button class="btn btn-sm" data-act="solo">Somente este</button>' : ''}
+        ${hzHtml}
         ${dupHtml}
         ${reorderHtml}
       </div>
@@ -1396,6 +1741,16 @@
 
     const rightBtn = card.querySelector('[data-act="move-right"]');
     if (rightBtn) rightBtn.addEventListener('click', () => postAction('move_monitor_order', { id: m.id, move_left: false }));
+
+    const hzSel = card.querySelector('[data-act="hz"]');
+    if (hzSel) {
+      hzSel.addEventListener('change', (e) => {
+        const hz = Number(e.target.value);
+        if (hz > 0 && hz !== m.refresh_hz) {
+          postAction('set_monitor_hz', { id: m.id, hz });
+        }
+      });
+    }
 
     return card;
   }
@@ -1546,6 +1901,12 @@
     if (p.audio_device_name) {
       chips.push(`<span class="pill pill-muted">🔊 ${escapeHtml(p.audio_device_name)}</span>`);
     }
+    if (p.system && p.system.power_plan_name) {
+      chips.push(`<span class="pill pill-muted">⚡ ${escapeHtml(p.system.power_plan_name)}</span>`);
+    }
+    if (p.system && p.system.dnd_notifications) {
+      chips.push('<span class="pill pill-amber">🔕 Foco</span>');
+    }
 
     card.innerHTML = `
       <div class="preset-head">
@@ -1564,6 +1925,69 @@
     card.querySelector('[data-apply]').addEventListener('click', () => postAction('apply_preset', { id: p.id }));
     card.querySelector('[data-del]').addEventListener('click', () => postAction('delete_preset', { id: p.id }));
     return card;
+  }
+
+  function renderSystem() {
+    const sys = state.system || {};
+    const plans = sys.power_plans || [];
+    const activePlan = plans.find(p => p.is_active);
+
+    document.getElementById('nav-badge-system').textContent = sys.keep_awake ? '☕' : 'PC';
+
+    // Overview quick badges
+    const ovBadges = document.getElementById('overview-system-badges');
+    if (ovBadges) {
+      const b = [];
+      if (activePlan) b.push(`<span class="pill pill-accent">⚡ ${escapeHtml(activePlan.name)}</span>`);
+      b.push(sys.mouse_accel
+        ? `<span class="pill pill-muted">Mouse ${sys.mouse_speed} · Acel. ON</span>`
+        : `<span class="pill pill-green">Mira 1:1 · Vel. ${sys.mouse_speed}</span>`);
+      if (sys.game_mode) b.push('<span class="pill pill-accent">Game Mode</span>');
+      if (sys.dnd_notifications) b.push('<span class="pill pill-amber">Não Perturbe</span>');
+      if (sys.keep_awake) b.push('<span class="pill pill-green">Cafeína ON</span>');
+      ovBadges.innerHTML = b.join('');
+    }
+
+    // Power plans list
+    const planBox = document.getElementById('sys-power-plans');
+    planBox.innerHTML = '';
+    if (!plans.length) {
+      planBox.innerHTML = '<div class="empty-state">Nenhum plano de energia encontrado.</div>';
+    } else {
+      for (const p of plans) {
+        const btn = document.createElement('button');
+        btn.className = 'plan-btn' + (p.is_active ? ' active' : '');
+        btn.innerHTML = `
+          <span class="plan-btn-left">
+            <span class="radio"><span class="radio-dot"></span></span>
+            <span>${escapeHtml(p.name)}</span>
+          </span>
+          ${p.is_active ? '<span class="pill pill-accent">Ativo</span>' : ''}
+        `;
+        btn.addEventListener('click', () => {
+          if (!p.is_active) postAction('set_power_plan', { guid: p.guid });
+        });
+        planBox.appendChild(btn);
+      }
+    }
+
+    // Mouse controls
+    document.getElementById('chk-mouse-accel').checked = !!sys.mouse_accel;
+    document.getElementById('sys-mouse-accel-desc').textContent = sys.mouse_accel
+      ? 'Ativada — curva dinâmica do Windows'
+      : 'Desativada — Mira 1:1 (recomendado para jogos)';
+    const spd = sys.mouse_speed || 10;
+    const rng = document.getElementById('rng-mouse-speed');
+    rng.value = spd;
+    rng.style.background = sliderBg(((spd - 1) / 19) * 100, false);
+    document.getElementById('sys-mouse-speed-val').textContent = String(spd);
+
+    // System toggles
+    document.getElementById('chk-game-mode').checked = !!sys.game_mode;
+    document.getElementById('chk-dnd').checked = !!sys.dnd_notifications;
+    document.getElementById('chk-keep-awake').checked = !!sys.keep_awake;
+    document.getElementById('chk-dark-theme').checked = !!sys.dark_theme;
+    document.getElementById('chk-auto-start').checked = !!sys.auto_start;
   }
 
   function render() {
@@ -1649,6 +2073,8 @@
       presets.forEach(p => fullPre.appendChild(buildPresetCard(p, monitorLookup)));
     }
 
+    renderSystem();
+
     requestAnimationFrame(() => {
       renderStage('overview-stage');
       renderStage('monitors-stage');
@@ -1676,6 +2102,31 @@
   document.getElementById('btn-refresh-sidebar').addEventListener('click', () => postAction('refresh'));
   document.getElementById('btn-extend-all').addEventListener('click', () => postAction('extend_all'));
   document.getElementById('btn-duplicate-all').addEventListener('click', () => postAction('duplicate_all'));
+
+  // Quick PC Work / Gaming modes & individual system controls
+  document.getElementById('btn-ov-mode-gaming').addEventListener('click', () => postAction('apply_quick_mode', { mode: 'gaming' }));
+  document.getElementById('btn-ov-mode-work').addEventListener('click', () => postAction('apply_quick_mode', { mode: 'work' }));
+  document.getElementById('btn-sys-mode-gaming').addEventListener('click', () => postAction('apply_quick_mode', { mode: 'gaming' }));
+  document.getElementById('btn-sys-mode-work').addEventListener('click', () => postAction('apply_quick_mode', { mode: 'work' }));
+
+  document.getElementById('chk-mouse-accel').addEventListener('change', (e) => postAction('set_mouse_accel', { enabled: e.target.checked }));
+  document.getElementById('btn-mouse-10').addEventListener('click', () => postAction('set_mouse_speed', { speed: 10 }));
+  document.getElementById('btn-mouse-14').addEventListener('click', () => postAction('set_mouse_speed', { speed: 14 }));
+
+  let mouseTimer = null;
+  document.getElementById('rng-mouse-speed').addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    e.target.style.background = sliderBg(((val - 1) / 19) * 100, false);
+    document.getElementById('sys-mouse-speed-val').textContent = String(val);
+    clearTimeout(mouseTimer);
+    mouseTimer = setTimeout(() => postAction('set_mouse_speed', { speed: val }), 25);
+  });
+
+  document.getElementById('chk-game-mode').addEventListener('change', (e) => postAction('set_game_mode', { enabled: e.target.checked }));
+  document.getElementById('chk-dnd').addEventListener('change', (e) => postAction('set_dnd_notifications', { enabled: e.target.checked }));
+  document.getElementById('chk-keep-awake').addEventListener('change', (e) => postAction('set_keep_awake', { enabled: e.target.checked }));
+  document.getElementById('chk-dark-theme').addEventListener('change', (e) => postAction('set_dark_theme', { dark: e.target.checked }));
+  document.getElementById('chk-auto-start').addEventListener('change', (e) => postAction('set_auto_start', { enabled: e.target.checked }));
 
   function bindPresetSave(inputId, btnId) {
     const input = document.getElementById(inputId);
@@ -1713,6 +2164,8 @@
     } else if (e.ctrlKey && e.key === '3') {
       switchView('audio');
     } else if (e.ctrlKey && e.key === '4') {
+      switchView('system');
+    } else if (e.ctrlKey && e.key === '5') {
       switchView('presets');
     }
   });

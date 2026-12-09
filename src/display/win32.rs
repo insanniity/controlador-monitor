@@ -2,7 +2,7 @@ use super::{
     can_disable_monitor, compute_primary_shift, compute_reordered_positions, summarize_topology,
     DisplayState, MonitorInfo, MonitorPresetEntry,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use windows::Win32::Devices::Display::{
     DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig, SetDisplayConfig,
     DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
@@ -14,9 +14,14 @@ use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME,
     DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY, QDC_ALL_PATHS, QDC_ONLY_ACTIVE_PATHS, SDC_ALLOW_CHANGES,
     SDC_APPLY, SDC_SAVE_TO_DATABASE, SDC_TOPOLOGY_CLONE, SDC_TOPOLOGY_EXTEND,
-    SDC_USE_SUPPLIED_DISPLAY_CONFIG,
+    SDC_USE_SUPPLIED_DISPLAY_CONFIG, SDC_VALIDATE,
 };
 use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, LUID, POINTL};
+use windows::Win32::Graphics::Gdi::{
+    ChangeDisplaySettingsExW, EnumDisplaySettingsW, CDS_UPDATEREGISTRY, DEVMODEW,
+    DISP_CHANGE_SUCCESSFUL, DM_DISPLAYFREQUENCY, ENUM_CURRENT_SETTINGS, ENUM_DISPLAY_SETTINGS_MODE,
+};
+use windows_core::{HSTRING, PCWSTR};
 
 const DISPLAYCONFIG_PATH_ACTIVE: u32 = 0x0000_0001;
 const DISPLAYCONFIG_PATH_MODE_IDX_INVALID: u32 = 0xffff_ffff;
@@ -122,6 +127,78 @@ fn get_target_friendly_name(adapter: LUID, target_id: u32) -> (String, String) {
     }
 }
 
+fn enumerate_available_hz(gdi_name: &str, width: u32, height: u32) -> Vec<u32> {
+    if gdi_name.is_empty() || width == 0 || height == 0 {
+        return Vec::new();
+    }
+    let dev_w = HSTRING::from(gdi_name);
+    let mut rates = BTreeSet::new();
+    let mut i = 0u32;
+    loop {
+        let mut dm = DEVMODEW {
+            dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+            ..Default::default()
+        };
+        let ok = unsafe {
+            EnumDisplaySettingsW(
+                PCWSTR(dev_w.as_ptr()),
+                ENUM_DISPLAY_SETTINGS_MODE(i),
+                &mut dm,
+            )
+        };
+        if !ok.as_bool() {
+            break;
+        }
+        if dm.dmPelsWidth == width && dm.dmPelsHeight == height && dm.dmDisplayFrequency >= 30 {
+            rates.insert(dm.dmDisplayFrequency);
+        }
+        i += 1;
+    }
+    rates.into_iter().collect()
+}
+
+pub fn set_monitor_refresh_rate(monitor_id: &str, hz: u32) -> Result<(), String> {
+    let state = query_display_state()?;
+    let target = state
+        .monitors
+        .iter()
+        .find(|m| m.id == monitor_id)
+        .ok_or_else(|| "Monitor não encontrado.".to_string())?;
+    if !target.enabled || target.gdi_name.is_empty() {
+        return Err("O monitor precisa estar ativo para alterar a taxa de atualização.".to_string());
+    }
+
+    let dev_w = HSTRING::from(target.gdi_name.as_str());
+    let mut dm = DEVMODEW {
+        dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+        ..Default::default()
+    };
+    let ok = unsafe {
+        EnumDisplaySettingsW(PCWSTR(dev_w.as_ptr()), ENUM_CURRENT_SETTINGS, &mut dm)
+    };
+    if !ok.as_bool() {
+        return Err("Falha ao consultar modo atual do monitor.".to_string());
+    }
+
+    dm.dmDisplayFrequency = hz;
+    dm.dmFields = DM_DISPLAYFREQUENCY;
+
+    let res = unsafe {
+        ChangeDisplaySettingsExW(
+            PCWSTR(dev_w.as_ptr()),
+            Some(&dm),
+            None,
+            CDS_UPDATEREGISTRY,
+            None,
+        )
+    };
+    if res == DISP_CHANGE_SUCCESSFUL {
+        Ok(())
+    } else {
+        Err(format!("Falha ao alterar para {} Hz (código {:?})", hz, res))
+    }
+}
+
 fn get_source_gdi_name(adapter: LUID, source_id: u32) -> String {
     let mut info = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
         header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
@@ -141,38 +218,108 @@ fn get_source_gdi_name(adapter: LUID, source_id: u32) -> String {
     }
 }
 
+/// Compacts `all_modes` so that only modes actually referenced by `paths` are included,
+/// remapping each path's source/target `modeInfoIdx` accordingly.
+/// Deduplicates shared indices (e.g. cloned displays sharing one source mode).
+fn compact_paths_and_modes(
+    paths: &[DISPLAYCONFIG_PATH_INFO],
+    all_modes: &[DISPLAYCONFIG_MODE_INFO],
+) -> (Vec<DISPLAYCONFIG_PATH_INFO>, Vec<DISPLAYCONFIG_MODE_INFO>) {
+    let mut new_paths = paths.to_vec();
+    let mut new_modes: Vec<DISPLAYCONFIG_MODE_INFO> = Vec::new();
+    let mut index_map: HashMap<u32, u32> = HashMap::new();
+
+    for p in &mut new_paths {
+        let src_idx = unsafe { p.sourceInfo.Anonymous.modeInfoIdx };
+        if src_idx != DISPLAYCONFIG_PATH_MODE_IDX_INVALID && (src_idx as usize) < all_modes.len() {
+            let mapped = *index_map.entry(src_idx).or_insert_with(|| {
+                let next = new_modes.len() as u32;
+                new_modes.push(all_modes[src_idx as usize]);
+                next
+            });
+            p.sourceInfo.Anonymous.modeInfoIdx = mapped;
+        } else {
+            p.sourceInfo.Anonymous.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+        }
+
+        let tgt_idx = unsafe { p.targetInfo.Anonymous.modeInfoIdx };
+        if tgt_idx != DISPLAYCONFIG_PATH_MODE_IDX_INVALID && (tgt_idx as usize) < all_modes.len() {
+            let mapped = *index_map.entry(tgt_idx).or_insert_with(|| {
+                let next = new_modes.len() as u32;
+                new_modes.push(all_modes[tgt_idx as usize]);
+                next
+            });
+            p.targetInfo.Anonymous.modeInfoIdx = mapped;
+        } else {
+            p.targetInfo.Anonymous.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+        }
+    }
+
+    (new_paths, new_modes)
+}
+
 fn apply_paths(
     paths: &[DISPLAYCONFIG_PATH_INFO],
     modes: Option<&[DISPLAYCONFIG_MODE_INFO]>,
 ) -> Result<(), String> {
+    if let Some(raw_modes) = modes {
+        let (compacted_paths, compacted_modes) = compact_paths_and_modes(paths, raw_modes);
+        let all_have_modes = compacted_paths.iter().all(|p| unsafe {
+            p.sourceInfo.Anonymous.modeInfoIdx != DISPLAYCONFIG_PATH_MODE_IDX_INVALID
+                && p.targetInfo.Anonymous.modeInfoIdx != DISPLAYCONFIG_PATH_MODE_IDX_INVALID
+        });
+
+        // 1) Best path: exact preserved modes with NO mode changes allowed on existing monitors
+        if all_have_modes && !compacted_modes.is_empty() {
+            let strict_validate = SDC_VALIDATE | SDC_USE_SUPPLIED_DISPLAY_CONFIG;
+            if unsafe { SetDisplayConfig(Some(&compacted_paths), Some(&compacted_modes), strict_validate) } == 0 {
+                let strict_apply = SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_SAVE_TO_DATABASE;
+                let res = unsafe {
+                    SetDisplayConfig(Some(&compacted_paths), Some(&compacted_modes), strict_apply)
+                };
+                if res == 0 {
+                    return Ok(());
+                }
+            }
+        }
+
+        // 2) Next best: preserve existing active monitors' modes while allowing Windows to assign
+        //    modes for any newly-added path (modeInfoIdx == INVALID)
+        if !compacted_modes.is_empty() {
+            let allow_validate =
+                SDC_VALIDATE | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES;
+            if unsafe { SetDisplayConfig(Some(&compacted_paths), Some(&compacted_modes), allow_validate) } == 0 {
+                let allow_apply = SDC_APPLY
+                    | SDC_USE_SUPPLIED_DISPLAY_CONFIG
+                    | SDC_ALLOW_CHANGES
+                    | SDC_SAVE_TO_DATABASE;
+                let res = unsafe {
+                    SetDisplayConfig(Some(&compacted_paths), Some(&compacted_modes), allow_apply)
+                };
+                if res == 0 {
+                    return Ok(());
+                }
+            }
+        }
+    }
+
+    // 3) Fallback: let Windows resolve modes from its display configuration database
+    let mut clean_paths = paths.to_vec();
+    for p in &mut clean_paths {
+        p.flags |= DISPLAYCONFIG_PATH_ACTIVE;
+        p.sourceInfo.Anonymous.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+        p.targetInfo.Anonymous.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+    }
     let flags = SDC_APPLY
         | SDC_USE_SUPPLIED_DISPLAY_CONFIG
         | SDC_ALLOW_CHANGES
         | SDC_SAVE_TO_DATABASE;
-
-    let res = unsafe { SetDisplayConfig(Some(paths), modes, flags) };
+    let res = unsafe { SetDisplayConfig(Some(&clean_paths), None, flags) };
     if res == 0 {
-        return Ok(());
+        Ok(())
+    } else {
+        Err(format!("SetDisplayConfig falhou (código {})", res))
     }
-
-    // Fallback: let Windows recalculate modes from its display database if explicit modes failed
-    if modes.is_some() {
-        let mut clean_paths = paths.to_vec();
-        for p in &mut clean_paths {
-            p.sourceInfo.Anonymous.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
-            p.targetInfo.Anonymous.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
-        }
-        let res2 = unsafe { SetDisplayConfig(Some(&clean_paths), None, flags) };
-        if res2 == 0 {
-            return Ok(());
-        }
-        return Err(format!(
-            "SetDisplayConfig falhou (código {}, fallback {})",
-            res, res2
-        ));
-    }
-
-    Err(format!("SetDisplayConfig falhou (código {})", res))
 }
 
 pub fn query_display_state() -> Result<DisplayState, String> {
@@ -286,6 +433,12 @@ pub fn query_display_state() -> Result<DisplayState, String> {
             None
         };
 
+        let available_hz = if is_active {
+            enumerate_available_hz(&gdi_name, width, height)
+        } else {
+            Vec::new()
+        };
+
         monitors.push(MonitorInfo {
             id: key.clone(),
             index: idx + 1,
@@ -299,6 +452,7 @@ pub fn query_display_state() -> Result<DisplayState, String> {
             x,
             y,
             refresh_hz,
+            available_hz,
             clone_group,
             cloned_with: Vec::new(),
             adapter_low: path.targetInfo.adapterId.LowPart,
@@ -437,8 +591,10 @@ pub fn set_monitor_enabled(monitor_id: &str, enabled: bool) -> Result<(), String
         .collect();
 
     if !enabled {
-        // Remove target from active paths.
-        let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = active_paths
+        let active_raw = query_raw(true)?;
+        // Remove target from active paths, keeping exact modes of all remaining monitors
+        let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = active_raw
+            .paths
             .into_iter()
             .filter(|p| target_key(p.targetInfo.adapterId, p.targetInfo.id) != monitor_id)
             .collect();
@@ -447,8 +603,7 @@ pub fn set_monitor_enabled(monitor_id: &str, enabled: bool) -> Result<(), String
             return Err("Não é possível desativar o único monitor ativo.".to_string());
         }
 
-        // Preserve modes for remaining monitors; if we disabled the primary, shift coordinates to new primary.
-        let mut modes = raw.modes.clone();
+        let mut modes = active_raw.modes;
         if target.is_primary {
             let mut positions = Vec::new();
             let mut seen_mode_idx = HashSet::new();
@@ -476,13 +631,13 @@ pub fn set_monitor_enabled(monitor_id: &str, enabled: bool) -> Result<(), String
             }
         }
 
-        // Ensure flags are active
         for p in &mut new_paths {
             p.flags |= DISPLAYCONFIG_PATH_ACTIVE;
         }
         apply_paths(&new_paths, Some(&modes))
     } else {
-        // Enable target in extended mode on an unused source id
+        // Enable target in extended mode on an unused source id while PRESERVING
+        // the exact source & target modes of every already-active monitor!
         let mut used_sources: HashSet<(u32, i32, u32)> = HashSet::new();
         for p in &active_paths {
             used_sources.insert((
@@ -499,16 +654,13 @@ pub fn set_monitor_enabled(monitor_id: &str, enabled: bool) -> Result<(), String
             })?;
         clear_mode_indices(&mut new_path);
 
-        let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = active_paths
-            .into_iter()
-            .map(|mut p| {
-                clear_mode_indices(&mut p);
-                p
-            })
-            .collect();
+        let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = active_paths;
+        for p in &mut new_paths {
+            p.flags |= DISPLAYCONFIG_PATH_ACTIVE;
+        }
         new_paths.push(new_path);
 
-        apply_paths(&new_paths, None)
+        apply_paths(&new_paths, Some(&raw.modes))
     }
 }
 
@@ -662,26 +814,44 @@ pub fn extend_monitor(monitor_id: &str) -> Result<(), String> {
         })?;
     clear_mode_indices(&mut separated_path);
 
-    let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = other_active
-        .into_iter()
-        .map(|mut p| {
-            clear_mode_indices(&mut p);
-            p
-        })
-        .collect();
+    let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = other_active;
+    for p in &mut new_paths {
+        p.flags |= DISPLAYCONFIG_PATH_ACTIVE;
+    }
     new_paths.push(separated_path);
 
-    apply_paths(&new_paths, None)
+    apply_paths(&new_paths, Some(&raw.modes))
 }
 
 pub fn extend_all() -> Result<(), String> {
-    // First try explicit assignment of all connected monitors to distinct sources (handles disabled displays too!)
     let state = query_display_state()?;
     let raw = query_raw(false)?;
     let mut used_sources: HashSet<(u32, i32, u32)> = HashSet::new();
     let mut new_paths: Vec<DISPLAYCONFIG_PATH_INFO> = Vec::new();
+    let mut already_added: HashSet<String> = HashSet::new();
 
+    // Pass 1: Keep already-active monitors that have distinct sources with their exact current modes
+    for p in &raw.paths {
+        if (p.flags & DISPLAYCONFIG_PATH_ACTIVE) != 0 {
+            let key = target_key(p.targetInfo.adapterId, p.targetInfo.id);
+            let sk = (
+                p.sourceInfo.adapterId.LowPart,
+                p.sourceInfo.adapterId.HighPart,
+                p.sourceInfo.id,
+            );
+            if already_added.insert(key) && used_sources.insert(sk) {
+                let mut kept = *p;
+                kept.flags |= DISPLAYCONFIG_PATH_ACTIVE;
+                new_paths.push(kept);
+            }
+        }
+    }
+
+    // Pass 2: Add disabled or cloned monitors on unused sources
     for m in &state.monitors {
+        if already_added.contains(&m.id) {
+            continue;
+        }
         if let Some(mut p) = pick_unused_source_path(&raw.paths, &m.id, &used_sources) {
             used_sources.insert((
                 p.sourceInfo.adapterId.LowPart,
@@ -694,7 +864,7 @@ pub fn extend_all() -> Result<(), String> {
     }
 
     if !new_paths.is_empty() {
-        if apply_paths(&new_paths, None).is_ok() {
+        if apply_paths(&new_paths, Some(&raw.modes)).is_ok() {
             return Ok(());
         }
     }
@@ -747,25 +917,37 @@ pub fn duplicate_all() -> Result<(), String> {
 }
 
 pub fn solo_monitor(monitor_id: &str) -> Result<(), String> {
+    // If target is already active, preserve its exact mode (resolution & Hz) and just recenter to (0, 0)
+    let active_raw = query_raw(true)?;
+    if let Some(mut solo_path) = active_raw
+        .paths
+        .iter()
+        .copied()
+        .find(|p| target_key(p.targetInfo.adapterId, p.targetInfo.id) == monitor_id)
+    {
+        let mut modes = active_raw.modes;
+        let src_idx = unsafe { solo_path.sourceInfo.Anonymous.modeInfoIdx };
+        if src_idx != DISPLAYCONFIG_PATH_MODE_IDX_INVALID
+            && (src_idx as usize) < modes.len()
+            && modes[src_idx as usize].infoType == DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE
+        {
+            modes[src_idx as usize].Anonymous.sourceMode.position = POINTL { x: 0, y: 0 };
+        }
+        solo_path.flags |= DISPLAYCONFIG_PATH_ACTIVE;
+        return apply_paths(&[solo_path], Some(&modes));
+    }
+
     let raw = query_raw(false)?;
-    // Prefer an active path for this monitor, otherwise any available path
-    let chosen = raw
+    let mut solo_path = raw
         .paths
         .iter()
         .copied()
         .find(|p| {
-            (p.flags & DISPLAYCONFIG_PATH_ACTIVE) != 0
+            p.targetInfo.targetAvailable.as_bool()
                 && target_key(p.targetInfo.adapterId, p.targetInfo.id) == monitor_id
-        })
-        .or_else(|| {
-            raw.paths.iter().copied().find(|p| {
-                p.targetInfo.targetAvailable.as_bool()
-                    && target_key(p.targetInfo.adapterId, p.targetInfo.id) == monitor_id
-            })
         })
         .ok_or_else(|| "Monitor não encontrado para modo exclusivo.".to_string())?;
 
-    let mut solo_path = chosen;
     clear_mode_indices(&mut solo_path);
     apply_paths(&[solo_path], None)
 }
